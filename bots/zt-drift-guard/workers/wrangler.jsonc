@@ -33,13 +33,14 @@
     ]
   },
   "triggers": {
-    "crons": ["0 3 * * *"]
+    "crons": ["0 3 * * *", "0 */6 * * *"]
   },
   "vars": {
     "PUBLIC_URL": "https://REPLACE_WITH_WORKER_URL",
     "BOT_USERNAME": "REPLACE_WITH_BOT_USERNAME",
     "ADMIN_CHAT_IDS": "",
     "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_AUD": "",
+    "CF_ACCOUNT_ID": ""
   }
 }

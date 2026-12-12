@@ -1,0 +1,46 @@
+import type { Dictionary } from '@workers-lab/engine';
+
+/** One explanation per finding code: what it means, why it bites, what to do. */
+export const tr: Dictionary = {
+  zt_not_configured: '⛔ Bağlı değil: {reason}.\nToken sohbete asla yapıştırılmaz; <code>wrangler secret put CF_API_TOKEN</code> ile girilir (izin: Account → Zero Trust → Read).',
+  zt_status: '<b>Zero Trust Drift Guard</b>\nHesap: <code>{account}</code>\nSon snapshot: {last}\nPosture skoru: <b>{score}</b>/100 · açık bulgu: {open}',
+  zt_never: 'henüz yok (her 6 saatte bir alınır, /snapshot ile hemen)',
+  zt_snapshot_failed: 'Snapshot alınamadı: {reason}',
+  zt_snapshot_same: 'Değişiklik yok. Skor {score}/100.',
+  zt_snapshot_done: 'Snapshot alındı: {changes} değişiklik, skor {score}/100, {open} açık bulgu.',
+  zt_slow: 'Çok sık snapshot istendi. Biraz bekleyin.',
+  zt_no_snapshot: 'Henüz snapshot yok. /snapshot ile alın.',
+  zt_clean: '✅ Bilinen tuzakların hiçbiri yok. Skor {score}/100.',
+  zt_alerts_none: 'Açık uyarı yok.',
+  zt_sim_usage: 'Kullanım: <code>/simulate {"name":"SSH engeli","action":"block","filters":["l4"],"traffic":"net.dst.port == 22","sample":{"filter":"l4","net.dst.port":22}}</code>',
+  zt_explain_PROXY_OFF: '<b>Proxy kapalı</b>\nHTTP ve L4 (ağ) kuralları ancak Gateway trafiği proxy\'lediğinde çalışır. "Allow Secure Web Gateway to proxy traffic" kapalıyken bu kurallar sessizce hiç eşleşmez — panelde yazılı durur ama koruma yoktur.\n<b>Ne yapmalı:</b> Settings → Network → Firewall altında proxy\'yi (TCP, gerekirse UDP) açın.',
+  zt_explain_TLS_OFF_PATH_RULE: '<b>TLS çözme kapalı</b>\nKural URL yolu, metod, başlık ya da gövdeye bakıyor; TLS çözülmeden Gateway yalnızca alan adını (SNI) görür. Kural yazıldı ama çalışmıyor.\n<b>Ne yapmalı:</b> TLS decryption\'ı açın ve cihazlara Cloudflare kök sertifikasını kurun — ya da kuralı host bazlı yazın.',
+  zt_explain_DENY_ALL_ABOVE_ALLOW: '<b>Hepsini engelle, izinin üstünde</b>\nKurallar yukarıdan aşağı okunur, ilk eşleşen karar verir. Koşulsuz bir engel kuralı izin kuralınızın üstündeyse izin kuralı ölüdür; kendi trafiğinizi de kesersiniz.\n<b>Ne yapmalı:</b> İzin kuralını catch-all engelin üstüne taşıyın.',
+  zt_explain_SHADOWED: '<b>Gölgede kalan kural</b>\nÜstte koşulsuz (catch-all) bir kural var; bu kurala sıra hiç gelmez.\n<b>Ne yapmalı:</b> Sırayı düzeltin ya da gereksizse silin.',
+  zt_explain_DUPLICATE: '<b>Tekrarlanan koşul</b>\nAynı koşul üstteki bir kuralda zaten var; bu kural hiçbir şeye karar vermez.\n<b>Ne yapmalı:</b> Birini silin.',
+  zt_explain_BROAD_ALLOW: '<b>Fazla geniş izin</b>\nKoşulsuz bir izin kuralı herkese her şeyi açar ve altındaki her engeli etkisiz bırakır.\n<b>Ne yapmalı:</b> Kimlik (identity) ya da trafik koşulu ekleyin.',
+  zt_explain_UNPARSABLE: '<b>Analiz edilemeyen ifade</b>\nKural, botun desteklediği ifade alt kümesinin dışında (ör. listeler, any()). Bot tahmin etmez; bu kuralı elle kontrol edin.',
+  zt_explain_change: '<b>Yapılandırma değişikliği</b>\nSnapshot\'lar arasında bu öğe eklendi, silindi ya da değişti. Siz yapmadıysanız kimin yaptığını Zero Trust → Logs → Admin\'den kontrol edin.',
+};
+
+export const en: Dictionary = {
+  zt_not_configured: '⛔ Not connected: {reason}.\nThe token is never pasted into chat; set it with <code>wrangler secret put CF_API_TOKEN</code> (permission: Account → Zero Trust → Read).',
+  zt_status: '<b>Zero Trust Drift Guard</b>\nAccount: <code>{account}</code>\nLast snapshot: {last}\nPosture score: <b>{score}</b>/100 · open findings: {open}',
+  zt_never: 'none yet (taken every 6 hours, /snapshot for now)',
+  zt_snapshot_failed: 'Snapshot failed: {reason}',
+  zt_snapshot_same: 'No change. Score {score}/100.',
+  zt_snapshot_done: 'Snapshot taken: {changes} change(s), score {score}/100, {open} open finding(s).',
+  zt_slow: 'Snapshots requested too often. Please wait.',
+  zt_no_snapshot: 'No snapshot yet. Take one with /snapshot.',
+  zt_clean: '✅ None of the known traps found. Score {score}/100.',
+  zt_alerts_none: 'No open alerts.',
+  zt_sim_usage: 'Usage: <code>/simulate {"name":"Block SSH","action":"block","filters":["l4"],"traffic":"net.dst.port == 22","sample":{"filter":"l4","net.dst.port":22}}</code>',
+  zt_explain_PROXY_OFF: '<b>Proxy is off</b>\nHTTP and L4 (network) rules only work when Gateway proxies the traffic. With "Allow Secure Web Gateway to proxy traffic" off, these rules silently never match — they look fine in the dashboard and protect nothing.\n<b>Fix:</b> enable the proxy (TCP, and UDP if needed) under Settings → Network → Firewall.',
+  zt_explain_TLS_OFF_PATH_RULE: '<b>TLS decryption is off</b>\nThe rule looks at the URL path, method, headers or body; without TLS decryption Gateway sees only the host name (SNI). The rule is written but does not work.\n<b>Fix:</b> enable TLS decryption and install the Cloudflare root certificate on devices — or write the rule by host.',
+  zt_explain_DENY_ALL_ABOVE_ALLOW: '<b>Deny-all above an allow</b>\nRules are read top to bottom and the first match decides. An unconditional block above your allow rule makes the allow rule dead and cuts off your own traffic.\n<b>Fix:</b> move the allow rule above the catch-all block.',
+  zt_explain_SHADOWED: '<b>Shadowed rule</b>\nAn unconditional (catch-all) rule above it decides first; this rule is never reached.\n<b>Fix:</b> reorder, or delete it if it is not needed.',
+  zt_explain_DUPLICATE: '<b>Duplicate condition</b>\nA rule above has the same condition; this one never decides anything.\n<b>Fix:</b> delete one of them.',
+  zt_explain_BROAD_ALLOW: '<b>Over-broad allow</b>\nAn unconditional allow opens everything to everyone and disables every block below it.\n<b>Fix:</b> add an identity or traffic condition.',
+  zt_explain_UNPARSABLE: '<b>Expression not analysed</b>\nThe rule uses syntax outside the subset this bot understands (lists, any(), …). The bot does not guess: check this rule by hand.',
+  zt_explain_change: '<b>Configuration change</b>\nThis item was added, removed or changed between snapshots. If it was not you, check who did it in Zero Trust → Logs → Admin.',
+};
