@@ -1,0 +1,7 @@
+-- Module-specific tables start at 0100_*.
+-- Example:
+-- CREATE TABLE IF NOT EXISTS template_items (
+--   id         INTEGER PRIMARY KEY AUTOINCREMENT,
+--   user_id    INTEGER NOT NULL,
+--   created_at INTEGER NOT NULL
+-- );

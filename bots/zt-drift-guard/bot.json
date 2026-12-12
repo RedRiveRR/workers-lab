@@ -1,0 +1,26 @@
+{
+  "id": "WRK-30",
+  "slug": "zt-drift-guard",
+  "name": "Zero Trust Drift Guard",
+  "course": "BGT207",
+  "author": {
+    "name": "Your Name",
+    "github": "RedRiveRR"
+  },
+  "summary": "Short one-sentence description of what your bot does.",
+  "platforms": [
+    "workers",
+    "tgcloud"
+  ],
+  "features": [
+    "kv",
+    "cron",
+    "callbacks"
+  ],
+  "commands": [
+    "ping"
+  ],
+  "dataStored": [
+    "zt_drift_guard_items table (chat_id, created_at) — cleared by /forget"
+  ]
+}
