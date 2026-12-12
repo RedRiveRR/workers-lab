@@ -32,7 +32,8 @@ workers-lab is the BGT207 (Güvenlik Duvarı Çözümleri) final-project lab. Th
 7. Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 8. **Protect Cloudflare quotas (Serverless-first).** Never write per-request counters or rate limits to
    Cloudflare KV (1,000 writes/day limit); use D1 `counters` in Workers or `cache.incr()` + `schema.js` in
-   `tgcloud/`. Follow [`lat.md/limits.md`](lat.md/limits.md#quota--serverless-first-rules-mandatory).
+   `tgcloud/`. Catch refused KV writes, keep refreshed snapshots in D1, do not poll on short intervals, and keep CPU
+   under 10 ms. Follow [`lat.md/limits.md`](lat.md/limits.md#quota--serverless-first-rules-mandatory).
 
 ## Standalone
 

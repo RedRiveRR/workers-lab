@@ -7,6 +7,7 @@ import { createHmac } from 'node:crypto';
 import worker from '../worker';
 import type { Env } from '@workers-lab/engine';
 import { fakeCore } from '../../../../workers-engine/tests/fixtures/telegram';
+import { cacheDb } from './fake-d1';
 
 const BOT_TOKEN = 'test-token-not-real';
 const source = readFileSync('lab/hub/app/app.js' /* tests run from the repository root */, 'utf8');
@@ -26,11 +27,11 @@ async function runApp(tgInitData: string) {
   const document = {
     getElementById: byId, querySelector: () => null, querySelectorAll: () => [], createElement: element, head: element(),
   };
-  const kv = new Map<string, string>([['hub:reservations', JSON.stringify({ at: Date.now(), commit: 'c', complete: true, files: {} })]]);
-  const { core } = fakeCore({
-    TELEGRAM_BOT_TOKEN: BOT_TOKEN,
-    CACHE: { async get(k: string, type?: string) { const v = kv.get(k); return v && type === 'json' ? JSON.parse(v) : (v ?? null); }, async put() {} } as unknown as KVNamespace,
-  });
+  const DB = cacheDb();
+  await DB.prepare('INSERT INTO hub_cache (key, value) VALUES (?, ?)')
+    .bind('hub:reservations', JSON.stringify({ at: Date.now(), commit: 'c', complete: true, files: {} }))
+    .run();
+  const { core } = fakeCore({ TELEGRAM_BOT_TOKEN: BOT_TOKEN, DB });
   const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
   const paths: string[] = [];
   const fetchApp = async (path: string, init?: RequestInit) => {

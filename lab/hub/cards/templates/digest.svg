@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="base-digest-0" x2="1" y2="1">
+      <stop stop-color="#0F141B" />
+      <stop offset="1" stop-color="#171F2A" />
+    </linearGradient>
+    <pattern id="grid-digest-0" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#FFF" stroke-opacity="0.06" />
+    </pattern>
+    <radialGradient id="glow-digest-0" gradientUnits="userSpaceOnUse" cx="1130" cy="190" r="500">
+      <stop stop-color="#4EA8FF" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#4EA8FF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#base-digest-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#glow-digest-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#grid-digest-0)" stroke="none" />
+  <path d="M64 136V64h74m1004 0h74v72m0 368v72h-74m-1004 0H64v-72" fill="none" stroke="#4EA8FF" stroke-opacity="0.7" stroke-width="2" />
+  <g transform="translate(1081.92 113.92) scale(0.29750000000000004)">
+    <g fill="none" stroke="#E7ECF3" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M196 116V72L128 32 60 72v96l68 40 40-24" />
+      <path d="M153 150h55" stroke="#4EA8FF" />
+    </g>
+  </g>
+  <text x="96" y="96" font-size="18" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-weight="600" fill="#4EA8FF" text-anchor="start" letter-spacing="1.8">DAILY DIGEST</text>
+  <path d="M96 198L429 198" stroke="#4EA8FF" stroke-opacity="1" />
+  <text x="120" y="241" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#4EA8FF" letter-spacing="1.8" text-anchor="start">FREE</text>
+  <text x="120" y="327" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="72" font-weight="750" fill="#7CC2FF" text-anchor="start">{{free_tasks}}</text>
+  <path d="M443 198L776 198" stroke="#334155" stroke-opacity="1" />
+  <text x="467" y="241" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="1.8" text-anchor="start">TAKEN</text>
+  <text x="467" y="327" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="72" font-weight="750" fill="#F8FAFC" text-anchor="start">{{taken_tasks}}</text>
+  <path d="M790 198L1123 198" stroke="#334155" stroke-opacity="1" />
+  <text x="814" y="241" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="1.8" text-anchor="start">TOTAL</text>
+  <text x="814" y="327" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="72" font-weight="750" fill="#F8FAFC" text-anchor="start">{{total_tasks}}</text>
+  <path d="M64 477L1216 477" stroke="#263140" stroke-opacity="1" />
+  <text x="88" y="535" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="27" font-weight="500" fill="#94A3B8" text-anchor="start">{{date}}</text>
+</svg>

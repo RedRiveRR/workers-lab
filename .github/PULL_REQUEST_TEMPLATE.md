@@ -27,6 +27,7 @@ workers-lab PR template.
 
 - [ ] Both `bots/<slug>/workers/` and `bots/<slug>/tgcloud/` are implemented (or this is a reservation / engine PR).
 - [ ] Security rules are respected (`isPublicTarget` / allow-lists, `/privacy`, `/forget`, no secrets, no student numbers).
+- [ ] Free quotas are respected: no KV write per request or update, refused writes are caught, no short-interval polling.
 - [ ] `npm run check` passes locally.
 - [ ] Only `bots/<slug>/` and `reservations/<ID>.json` are modified (for student PRs).
 - [ ] Commits follow [Conventional Commits](https://www.conventionalcommits.org/).

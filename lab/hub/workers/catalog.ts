@@ -1,6 +1,6 @@
 /**
  * The hub's task catalog: every task in tasks/tasks.json (bundled at deploy time), with its live status from the
- * reservations/ files on master. Reservations are read from GitHub and cached in KV; a push webhook expires
+ * reservations/ files on master. Reservations are read from GitHub and cached in D1; a push webhook expires
  * the cache. Files are pinned to one commit, so a cached entry can never hold another commit's content.
  */
 import { errorText, log } from '@workers-lab/engine';
@@ -39,7 +39,7 @@ export interface CatalogItem {
 }
 
 export interface CatalogEnv {
-  CACHE: KVNamespace;
+  DB: D1Database;
   GITHUB_REPO?: string;
   /** optional read-only token: raises GitHub's rate limit */
   GITHUB_TOKEN?: string;
@@ -120,10 +120,23 @@ async function refresh(env: CatalogEnv, old: Snapshot | null): Promise<Snapshot>
   return { at: complete ? Date.now() : 0, commit, complete, files };
 }
 
-/** A failed write (the free plan stops at 1,000 KV writes a day) must not fail the command. */
+/** Not KV: the free plan stops at 1,000 KV writes a day, and this is rewritten on every refresh. */
+async function read(env: CatalogEnv): Promise<Snapshot | null> {
+  try {
+    const row = await env.DB.prepare('SELECT value FROM hub_cache WHERE key = ?').bind(KEY).first<{ value: string }>();
+    return row ? (JSON.parse(row.value) as Snapshot) : null;
+  } catch (e) {
+    log('warn', 'reservations cache read failed', { error: errorText(e) });
+    return null;
+  }
+}
+
+/** A failed write must not fail the command. */
 async function store(env: CatalogEnv, snap: Snapshot): Promise<void> {
   try {
-    await env.CACHE.put(KEY, JSON.stringify(snap));
+    await env.DB.prepare('INSERT INTO hub_cache (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .bind(KEY, JSON.stringify(snap))
+      .run();
   } catch (e) {
     log('warn', 'reservations cache write failed', { error: errorText(e) });
   }
@@ -131,7 +144,7 @@ async function store(env: CatalogEnv, snap: Snapshot): Promise<void> {
 
 /** `live: false` means the reservations are not (fully) known: do not present a task as free. */
 export async function loadReservations(env: CatalogEnv): Promise<{ live: boolean; list: Reservation[] }> {
-  let snap = (await env.CACHE.get(KEY, 'json')) as Snapshot | null;
+  let snap = await read(env);
   if (!snap || Date.now() - snap.at >= TTL_MS) {
     try {
       snap = await refresh(env, snap);
@@ -147,7 +160,7 @@ export async function loadReservations(env: CatalogEnv): Promise<{ live: boolean
 }
 
 export async function expireReservations(env: CatalogEnv): Promise<void> {
-  const snap = (await env.CACHE.get(KEY, 'json')) as Snapshot | null;
+  const snap = await read(env);
   if (snap) await store(env, { ...snap, at: 0 });
 }
 

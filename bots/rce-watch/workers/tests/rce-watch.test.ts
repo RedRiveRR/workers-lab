@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basics, createBot, handleMessage, TelegramError, type TaskContext } from '@workers-lab/engine';
 import { fakeCore, fakeMessage } from '../../../../workers-engine/tests/fixtures/telegram';
-import rceWatch, { parseMinCvss, sendAlert } from '../module';
+import rceWatch, { parseMinCvss, pollSources, sendAlert } from '../module';
 import { isRceAdvisory } from '../feeds';
 
 test('rce-watch: parseMinCvss validates range and rejects invalid thresholds', () => {
@@ -54,6 +54,29 @@ test('rce-watch: forget deletes chat subscription', async () => {
   const db = fakeCore().db;
   await rceWatch.forget?.(db as unknown as D1Database, 42);
   assert.ok(db.statements.some((s) => /DELETE FROM rce_subscriptions/.test(s.sql) && s.binds[0] === 42));
+});
+
+test('rce-watch: a refused KV write neither stops the poll nor queues an unmarked advisory', async () => {
+  const queued: string[] = [];
+  const { core } = fakeCore();
+  const stored = new Set<string>();
+  const CACHE = {
+    async get(k: string) { return stored.has(k) ? '1' : null; },
+    async put(k: string) {
+      if (k !== 'rce:seen:CVE-2026-0002') throw new Error('KV put() limit exceeded for the day.');
+      stored.add(k);
+    },
+  } as unknown as KVNamespace;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    vulnerabilities: ['CVE-2026-0001', 'CVE-2026-0002'].map((cveID) => ({ cveID, vulnerabilityName: 'Remote code execution' })),
+  })) as typeof fetch;
+  try {
+    await pollSources({ ...core, env: { ...core.env, CACHE }, enqueue: async (_name, input) => { queued.push((input as { id: string }).id); } });
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.deepEqual(queued, ['CVE-2026-0002']);
 });
 
 /** A task context over `count` subscribed chats (ids 1..count). */

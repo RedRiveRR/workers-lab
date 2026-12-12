@@ -42,6 +42,7 @@ npm install
    npx wrangler secret put VULNERS_API_KEY
    npx wrangler secret put GREYNOISE_API_KEY
    npx wrangler secret put ADMIN_TOKEN
+   # webhook uçları için zorunlu: tanımlı değilse tüm webhook istekleri 401 alır
    npx wrangler secret put WEBHOOK_SECRET
    ```
 
