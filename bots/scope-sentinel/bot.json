@@ -1,0 +1,26 @@
+{
+  "id": "WPT-20",
+  "slug": "scope-sentinel",
+  "name": "Scope Sentinel",
+  "course": "MYO062",
+  "author": {
+    "name": "Your Name",
+    "github": "RedRiveRR"
+  },
+  "summary": "Short one-sentence description of what your bot does.",
+  "platforms": [
+    "workers",
+    "tgcloud"
+  ],
+  "features": [
+    "kv",
+    "cron",
+    "callbacks"
+  ],
+  "commands": [
+    "ping"
+  ],
+  "dataStored": [
+    "scope_sentinel_items table (chat_id, created_at) — cleared by /forget"
+  ]
+}

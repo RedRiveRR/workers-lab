@@ -1,0 +1,21 @@
+// The project config has only two blocks: "static" and "schedules".
+{
+  "$schema": "../../../node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // The Mini App, served at https://app<app_id>.tgcloud.ai/
+  "static": {
+    "source": "app",
+    "headers": [
+      {
+        "path": "/*",
+        "set": {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self' https://telegram.org; base-uri 'none'; form-action 'none'",
+          "Referrer-Policy": "no-referrer"
+        }
+      }
+    ]
+  },
+  // Always UTC.
+  "schedules": {
+    "cleanup": { "task": "cleanup", "cron": "15 3 * * *" }
+  }
+}
