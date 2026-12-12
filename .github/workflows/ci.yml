@@ -14,5 +14,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # a student bot adds a workspace the lockfile cannot list (students may not edit it), so npm ci would refuse
+      - run: npm install --no-audit --no-fund
       - run: npm run check
