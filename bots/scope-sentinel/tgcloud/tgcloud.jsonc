@@ -16,6 +16,7 @@
   },
   // Always UTC.
   "schedules": {
+    "drift-sweep": { "task": "driftSweep", "cron": "30 */12 * * *" },
     "cleanup": { "task": "cleanup", "cron": "15 3 * * *" }
   }
 }

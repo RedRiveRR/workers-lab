@@ -4,23 +4,22 @@
   "name": "Scope Sentinel",
   "course": "MYO062",
   "author": {
-    "name": "Your Name",
+    "name": "Ada Mert Kızılırmak",
     "github": "RedRiveRR"
   },
-  "summary": "Short one-sentence description of what your bot does.",
-  "platforms": [
-    "workers",
-    "tgcloud"
-  ],
-  "features": [
-    "kv",
-    "cron",
-    "callbacks"
-  ],
-  "commands": [
-    "ping"
-  ],
+  "summary": "Pentest engagement co-pilot that enforces a fail-closed scope allow-list on every target action, catches OOB canary callbacks, takes signed os-lab VM reports, and flags scope drift from Certificate Transparency logs.",
+  "platforms": ["workers", "tgcloud"],
+  "features": ["d1", "cron", "queues", "callbacks", "endpoints", "miniapp", "schedule"],
+  "commands": ["engage", "engagements", "close", "roe", "scope", "scope_add", "scope_rm", "check", "oob", "hits", "drift", "finding", "report"],
   "dataStored": [
-    "scope_sentinel_items table (chat_id, created_at) — cleared by /forget"
+    "Workers D1 ss_engagements (id, owner_id, label, roe, status, created_at, closed_at) — deleted by /forget; closed ones after 30 days",
+    "Workers D1 ss_scope (engagement_id, kind, value, added_by, created_at) — deleted with its engagement",
+    "Workers D1 ss_tokens (random OOB token, engagement_id, label, created_by) — deleted with its engagement",
+    "Workers D1 ss_hits (token, src_hash = token-salted SHA-256 of the source IP, method, planted host, in_scope, user agent, at) — 30 days",
+    "Workers D1 ss_drift (engagement_id, CT hostname, review state, first_seen) — deleted with its engagement",
+    "Workers D1 ss_findings (engagement_id, severity, in-scope target, title, source) — deleted with its engagement",
+    "Workers D1 ss_audit (engagement_id, actor, action, target, outcome, at) — 90 days; the user's own lines deleted by /forget",
+    "tgcloud schema.js ss_engagements, ss_scope, ss_drift, ss_findings, ss_audit — same fields and retention as above, deleted by /forget",
+    "tgcloud kv admin:ids (set by the owner's setup task) and ss:ct:cursor (rotation index of the CT sweep)"
   ]
 }
