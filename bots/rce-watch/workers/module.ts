@@ -27,15 +27,26 @@ async function readLatest(cache: KVNamespace): Promise<Advisory[]> {
   }
 }
 
+/** KV allows 1,000 writes a day for the whole account: a refused write is logged and the poll goes on. */
+async function tryPut(cache: KVNamespace, key: string, value: string): Promise<boolean> {
+  try {
+    await cache.put(key, value, { expirationTtl: SEEN_TTL_SEC });
+    return true;
+  } catch (e) {
+    log('warn', 'rce-watch cache write failed', { key, error: String(e) });
+    return false;
+  }
+}
+
 export async function pollSources(c: BotContext): Promise<void> {
   const items = await fetchKevAdvisories(15);
   if (!items.length) return;
-  await c.env.CACHE.put(LATEST_KEY, JSON.stringify(items), { expirationTtl: SEEN_TTL_SEC });
+  await tryPut(c.env.CACHE, LATEST_KEY, JSON.stringify(items));
   for (const item of items) {
     const key = `${SEEN_PREFIX}${item.id}`;
     if (await c.env.CACHE.get(key)) continue;
-    await c.env.CACHE.put(key, '1', { expirationTtl: SEEN_TTL_SEC });
-    await c.enqueue('notify', item);
+    // unmarked means not queued: the next poll sends it once, instead of every poll sending it again
+    if (await tryPut(c.env.CACHE, key, '1')) await c.enqueue('notify', item);
   }
 }
 

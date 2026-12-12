@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import type { Env, TaskContext } from '@workers-lab/engine';
 import worker from '../worker';
 import { hubModule } from '../module';
-import { buildShowcasePost } from '../showcase';
+import { buildShowcasePost, fitHtml, visibleLength } from '../showcase';
 import { fakeCore } from '../../../../workers-engine/tests/fixtures/telegram';
+import { cacheDb } from './fake-d1';
 
 async function signGithub(secret: string, body: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -18,15 +19,20 @@ async function signGithub(secret: string, body: string): Promise<string> {
   return 'sha256=' + Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** shared by the webhook and the task that sends what it queued */
+let db = cacheDb();
+
 async function sendWebhook(
   bodyObj: Record<string, unknown>,
   delivery: string,
   extraEnv: Record<string, unknown> = {}
 ) {
   const { core } = fakeCore();
+  db = cacheDb();
   const queued: { name: string; input: Record<string, unknown> }[] = [];
   const hubEnv = {
     ...core.env,
+    DB: db,
     GITHUB_WEBHOOK_SECRET: 'test-gh-secret',
     HUB_GROUP_ID: '-1006081590280',
     HUB_TOPIC_PRS: '6',
@@ -59,7 +65,7 @@ async function sendWebhook(
 
 function makeTaskCtx(core: ReturnType<typeof fakeCore>['core'], api: ReturnType<typeof fakeCore>['api']): TaskContext {
   return {
-    env: core.env,
+    env: { ...core.env, DB: db },
     api,
     sessions: core.sessions,
     bot: core.bot,
@@ -122,6 +128,7 @@ test('showcase: merged PR with multiple GitHub media + YouTube proof queues albu
   const { core, api } = fakeCore();
   await hubModule.tasks!.sendTopicAlert(q0.input, makeTaskCtx(core, api));
   assert.equal(api.sent('sendMediaGroup').length, 1);
+  assert.equal(api.sent('sendMediaGroup')[0]!.disable_notification, true);
   assert.equal(api.sent('sendMessage').length, 0);
 });
 
@@ -159,6 +166,7 @@ test('showcase: merged PR without media sends text message with Drive proof prev
   assert.match(String(msg0.text), /PR merged/);
   assert.match(String(msg0.text), /drive\.google\.com/);
   assert.deepEqual(msg0.link_preview_options, { is_disabled: false });
+  assert.equal(msg0.disable_notification, true);
 });
 
 test('showcase: closed without merge goes to prs topic, and edited on merged PR posts nothing', async () => {
@@ -177,6 +185,7 @@ test('showcase: closed without merge goes to prs topic, and edited on merged PR 
   assert.equal(unmerged.queued.length, 1);
   const u0 = unmerged.queued[0]!;
   assert.equal(u0.input.threadId, 6);
+  assert.equal(u0.input.silent, true);
   assert.match(String(u0.input.text), /PR closed/);
 
   const editedMerged = await sendWebhook(
@@ -271,4 +280,34 @@ test('showcase: over-long description is cut to 1024 chars for caption and falls
   assert.equal(api.sent('sendPhoto').length, 1);
   assert.equal(api.sent('sendMessage').length, 1);
   assert.match(String(api.sent('sendMessage')[0]!.text), /PR merged/);
+});
+
+test('showcase: Markdown in the description is rendered, and cut captions stay within the limit', () => {
+  const post = buildShowcasePost({
+    number: 90,
+    title: 'fix: `workflow_run` **now**',
+    merged: true,
+    head: { ref: 'fix/cards-workflow-run' },
+    user: { login: 'alice' },
+    body: [
+      'GitHub blocks `pull_request_target`, so `bots/<slug>` stays. **Note** <b>raw</b>',
+      '```sh',
+      'never shown',
+      '```',
+      '| a | table |',
+      `${'`code` word '.repeat(200)}`,
+    ].join('\n'),
+  });
+  assert.match(post.text, /<code>workflow_run<\/code> <b>now<\/b>/);
+  assert.match(post.text, /<code>pull_request_target<\/code>/);
+  assert.match(post.text, /<code>bots\/&lt;slug&gt;<\/code>/);
+  assert.match(post.text, /<b>Note<\/b> raw/);
+  assert.ok(!/never shown|table|cards-workflow-run/.test(post.text));
+  assert.ok(visibleLength(post.caption) <= 1024);
+  assert.match(post.caption, /…/);
+  for (const tag of ['code', 'b']) {
+    assert.equal(post.caption.split(`<${tag}>`).length, post.caption.split(`</${tag}>`).length, tag);
+  }
+  const long = fitHtml(`<b>${'x&amp;'.repeat(900)}</b>`, 1024);
+  assert.ok(visibleLength(long) <= 1024 && long.endsWith('…'));
 });

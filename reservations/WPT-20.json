@@ -1,0 +1,10 @@
+{
+  "id": "WPT-20",
+  "name": "Ada Mert Kızılırmak",
+  "github": "RedRiveRR",
+  "course": "MYO062",
+  "slug": "scope-sentinel",
+  "note": "Scope Sentinel — scope-drift-aware pentest engagement co-pilot. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/29",
+  "status": "reserved",
+  "date": "2026-12-12"
+}

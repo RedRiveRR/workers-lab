@@ -1,19 +1,9 @@
 import { runAllSources } from './runner';
+import { safeEqualStr } from './safe-equal';
 import { getLastRun } from './store';
 import { sendTelegramMessage } from './telegram';
 import type { Env } from './types';
 import { handleGitHubWebhook, handleOpenCveWebhook } from './webhooks';
-
-function safeEqualStr(a: string, b: string): boolean {
-  const ab = new TextEncoder().encode(a);
-  const bb = new TextEncoder().encode(b);
-  let diff = ab.length ^ bb.length;
-  const len = Math.max(ab.length, bb.length);
-  for (let i = 0; i < len; i++) {
-    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  }
-  return diff === 0;
-}
 
 function checkAdminAuth(req: Request, env: Env): boolean {
   if (!env.ADMIN_TOKEN) return false;

@@ -10,6 +10,9 @@ Thanks for helping. This page has the general workflow; BGT207 students also rea
   Engine fixes, docs and tooling go in their own PRs.
 - **No secrets, no real identifiers outside your own bot, no student numbers.** See [AGENTS.md](AGENTS.md).
 - **Authorized use only.** Your bot may only watch, scan or message what you own or have permission for.
+- **Stay inside the free quotas.** No KV write per request, update or tick (use D1, or `cache.incr` on `tgcloud`),
+  catch refused writes, and do not poll on short intervals. See
+  [knowledge/10](knowledge/10-cloudflare-free-limits.md#rules-that-keep-a-bot-inside-the-limits).
 
 ## Step 1: Set up
 
@@ -83,6 +86,10 @@ Bu depo hem açık kaynak topluluk katkılarına hem de İstinye Üniversitesi *
 3. **Angajman kuralları (Rules of Engagement):** Nelerin kapsamda olduğu, nelere asla dokunulmayacağı ve bulguların nasıl raporlandığı `bots/<slug>/README.md` içinde açıkça yazılır.
 4. **Gizli kanıtlar:** Bulgular ve yakalanan callback'ler yalnızca admin kimliklerince okunabilir şekilde tutulur, `/forget` ve saklama süresi temizliği ile silinir.
 5. **Denetim kaydı (Audit log):** Hedefe dokunan her eylem (kim, ne, hangi hedef, ne zaman) loglanır ve hız sınırına (`rate limit`) tabidir.
+
+### Ücretsiz kota kuralları (her iki ders)
+
+İstek, güncelleme veya cron başına KV'ye yazmayın (D1, tgcloud'da `cache.incr` kullanın), reddedilen yazmaları yakalayın ve kısa aralıklarla yoklama (polling) yapmayın. Ayrıntı: [knowledge/10](knowledge/10-cloudflare-free-limits.md#rules-that-keep-a-bot-inside-the-limits).
 
 ### Değerlendirme ölçütü — 40 puan (20 Workers + 20 tgcloud, ikisi de zorunlu)
 

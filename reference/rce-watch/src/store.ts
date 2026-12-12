@@ -1,5 +1,10 @@
 import type { AdvisoryItem, SourceId } from './types';
 
+/**
+ * Do not copy this write pattern. KV allows 1,000 writes a day for the whole account, and this store writes once per
+ * advisory plus cursors and a last-run record on every run. Keep such state in D1 (see lat.md/limits.md).
+ */
+
 export interface SeenRecord {
   firstSeenAt: string;
   lastSource: SourceId;
