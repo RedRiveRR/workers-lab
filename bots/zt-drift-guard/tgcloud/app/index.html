@@ -3,13 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Template bot</title>
+  <title>Zero Trust Drift Guard</title>
+  <link rel="stylesheet" href="style.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
   <main>
-    <h1>Template bot</h1>
-    <p id="status">Open this page from the bot in Telegram.</p>
+    <h1>Zero Trust Drift Guard</h1>
+    <p id="status" class="muted">Open this page from the bot in Telegram.</p>
+
+    <section id="posture" hidden>
+      <div class="score"><span id="score">—</span><small>/100</small></div>
+      <p id="settings" class="muted"></p>
+      <ul id="issues"></ul>
+      <details>
+        <summary>Rules in order</summary>
+        <ol id="rules"></ol>
+      </details>
+    </section>
+
+    <section id="sim" hidden>
+      <h2>Rule simulator</h2>
+      <p class="muted">Paste a candidate rule. Add a <code>sample</code> to see which rule decides before and after.</p>
+      <textarea id="candidate" rows="7" spellcheck="false">{"name":"Block SSH","action":"block","filters":["l4"],"traffic":"net.dst.port == 22","sample":{"filter":"l4","net.dst.port":22}}</textarea>
+      <button id="run" type="button">Simulate</button>
+      <pre id="result"></pre>
+    </section>
+
+    <section id="imp" hidden>
+      <h2>Import ruleset</h2>
+      <p class="muted">The answer of <code>GET …/gateway/rules</code> or a JSON array of rules. Replaces the current set.</p>
+      <textarea id="ruleset" rows="6" spellcheck="false" placeholder='[{"id":"…","name":"…","action":"block","filters":["dns"],"traffic":"…","precedence":10}]'></textarea>
+      <button id="import" type="button">Import</button>
+      <p id="importResult" class="muted"></p>
+    </section>
   </main>
   <script src="app.js"></script>
 </body>

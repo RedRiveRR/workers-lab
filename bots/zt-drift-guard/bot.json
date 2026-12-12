@@ -4,23 +4,19 @@
   "name": "Zero Trust Drift Guard",
   "course": "BGT207",
   "author": {
-    "name": "Your Name",
+    "name": "Ada Mert Kızılırmak",
     "github": "RedRiveRR"
   },
-  "summary": "Short one-sentence description of what your bot does.",
-  "platforms": [
-    "workers",
-    "tgcloud"
-  ],
-  "features": [
-    "kv",
-    "cron",
-    "callbacks"
-  ],
-  "commands": [
-    "ping"
-  ],
+  "summary": "Watches a Cloudflare Zero Trust account read-only for configuration drift and the classic Gateway traps (proxy off, TLS decryption off, deny-all above allow, shadowed rules), and simulates a rule before it is deployed.",
+  "platforms": ["workers", "tgcloud"],
+  "features": ["d1", "cron", "queues", "callbacks", "endpoints", "miniapp", "schedule"],
+  "commands": ["connect", "snapshot", "posture", "alerts", "history", "simulate", "import", "settings", "rules"],
   "dataStored": [
-    "zt_drift_guard_items table (chat_id, created_at) — cleared by /forget"
+    "Workers D1 zt_snapshots (taken_at, hash, normalized Gateway rules / Access apps / proxy and TLS settings, score) — account configuration, 30 days, newest kept",
+    "Workers D1 zt_alerts (fingerprint, kind, code, severity, message, state, acked_by) — resolved ones 30 days; acked_by cleared by /forget",
+    "Workers D1 zt_simulations (user_id, rule name, verdict) — 30 days, deleted by /forget",
+    "tgcloud schema.js zt_rules (the imported Gateway ruleset, replaced on every import) — deleted by /forget of the admin who imported it",
+    "tgcloud schema.js zt_simulations (user_id, rule name, verdict) — 30 days, deleted by /forget",
+    "tgcloud kv zt:ruleset (who imported, when, count) and zt:settings (declared proxy / TLS state)"
   ]
 }
