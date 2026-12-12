@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Filled in by the worker (engine web/app.ts): the bot's username and numeric id, both public. -->
   <meta name="tg-bot" content="" />
   <meta name="tg-bot-id" content="" />
@@ -41,11 +41,6 @@
       </form>
     </section>
 
-    <nav class="tabs">
-      <a id="tab-home" href="#/" class="active">Tasks</a>
-      <a id="tab-contributors" href="#/contributors">Contributors</a>
-    </nav>
-
     <div id="view-task" hidden></div>
 
     <section class="card" id="view-contributors" hidden>
@@ -53,36 +48,79 @@
       <ul id="people-list" class="list"></ul>
     </section>
 
+    <div id="view-cloudflare" hidden>
+      <section class="card">
+        <h2>My Cloudflare usage</h2>
+        <p>See how much of your own account's free plan is used today.</p>
+        <p class="muted">Only you can see it. Nothing is shared with the lab or with other people.</p>
+      </section>
+      <form id="cf-form" class="card" autocomplete="off" hidden>
+        <h2>Connect your account</h2>
+        <label for="cf-account">Account ID</label>
+        <input id="cf-account" maxlength="32" placeholder="32 characters, from Workers &amp; Pages" spellcheck="false" required />
+        <label for="cf-token">API token</label>
+        <input id="cf-token" type="password" maxlength="512" autocomplete="off" required />
+        <p class="muted">Make a user token under My Profile → API Tokens with one permission: Account · Account Analytics · Read. It is stored encrypted and removed by Disconnect or /forget.</p>
+        <p><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">Open API Tokens →</a></p>
+        <button id="cf-save" type="submit" class="primary">Connect</button>
+      </form>
+      <div id="cf-usage"></div>
+      <button id="cf-disconnect" type="button" class="button danger" hidden>Disconnect account</button>
+    </div>
+
+    <div id="view-admin" hidden>
+      <section class="card">
+        <h2>Admin</h2>
+        <p>The lab's Cloudflare usage report opens in your browser and asks for the Cloudflare Access sign-in.</p>
+        <p><a id="admin-usage" class="button" href="/admin" target="_blank" rel="noopener noreferrer">Open usage report →</a></p>
+      </section>
+      <section class="card">
+        <h2>Bot commands</h2>
+        <ul class="plain">
+          <li><code>/announce &lt;topic&gt; &lt;message&gt;</code> posts to a group topic.</li>
+          <li><code>/broadcast &lt;message&gt;</code> messages everyone who uses the bot.</li>
+          <li><code>/topicid</code> prints the current topic id.</li>
+        </ul>
+      </section>
+    </div>
+
     <div id="view-home">
-    <section class="card" id="progress-card">
-      <h2>My Progress</h2>
-      <p id="progress-text" class="muted">Connecting to session…</p>
-      <button id="logout" type="button" class="button" hidden>Sign out</button>
-    </section>
+      <section class="card" id="progress-card">
+        <h2>My Progress</h2>
+        <p id="progress-text" class="muted">Connecting to session…</p>
+        <button id="logout" type="button" class="button" hidden>Sign out</button>
+      </section>
 
-    <section class="card">
-      <div class="row">
-        <h2>Task Catalog</h2>
-        <div class="filters">
-          <button data-course="ALL" class="active">All</button>
-          <button data-course="BGT207">BGT207</button>
-          <button data-course="MYO062">MYO062</button>
-        </div>
+      <div class="segmented" role="tablist" aria-label="Task state">
+        <button id="seg-progress" type="button" role="tab" aria-selected="true" class="active">In progress</button>
+        <button id="seg-open" type="button" role="tab" aria-selected="false">Open</button>
+        <button id="seg-built" type="button" role="tab" aria-selected="false">Built</button>
       </div>
-      <input id="search" type="search" placeholder="Filter by ID or title (e.g. WRK-03, TLS)…" />
-      <ul id="catalog-list" class="list"></ul>
-    </section>
+      <div class="filters" aria-label="Course">
+        <button type="button" data-course="ALL" class="active">All courses</button>
+        <button type="button" data-course="BGT207">BGT207</button>
+        <button type="button" data-course="MYO062">MYO062</button>
+      </div>
+      <input id="search" type="search" placeholder="Search by ID, title or person" aria-label="Search tasks" />
+      <ul id="catalog-list" class="cards"></ul>
 
-    <section class="card">
-      <h2>Getting Started</h2>
-      <ol class="steps">
-        <li>Pick an available ID above and open a <code>reserve: &lt;ID&gt;</code> PR.</li>
-        <li>Run <code>npm run new-bot -- &lt;slug&gt; --id &lt;ID&gt;</code> to scaffold both halves.</li>
-        <li>Test locally with <code>npm run check</code> and deploy with two separate BotFather tokens.</li>
-      </ol>
-    </section>
+      <section class="card" id="start-card" hidden>
+        <h2>Getting Started</h2>
+        <ol class="steps">
+          <li>Tap an open task and reserve it with a <code>reserve: &lt;ID&gt;</code> pull request.</li>
+          <li>Run <code>npm run new-bot -- &lt;slug&gt; --id &lt;ID&gt;</code> to scaffold both halves.</li>
+          <li>Test locally with <code>npm run check</code> and deploy with two separate BotFather tokens.</li>
+        </ol>
+      </section>
     </div>
   </main>
+
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a id="tab-home" href="#/" class="active">Workers</a>
+    <a id="tab-contributors" href="#/contributors">Contributors</a>
+    <a id="tab-cloudflare" href="#/cloudflare">Cloudflare</a>
+    <a id="tab-admin" href="#/admin" hidden>Admin</a>
+  </nav>
 
   <script type="module" src="app.js"></script>
 </body>

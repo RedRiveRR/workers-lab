@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { workspaceErrors } from './check-workspaces.mjs';
 import { checkProject, tgcloudProjects } from './lib/tgcloud.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -220,7 +221,10 @@ if (existsSync(resDir)) {
   }
 }
 
-// 3. Telegram Serverless projects: only what the platform would accept
+// 3. Bot workspaces: nothing npm would fetch or run beyond the engine
+errors.push(...workspaceErrors(root));
+
+// 4. Telegram Serverless projects: only what the platform would accept
 for (const project of tgcloudProjects(root)) errors.push(...checkProject(root, project));
 
 if (errors.length > 0) {

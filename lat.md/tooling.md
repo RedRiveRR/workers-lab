@@ -21,6 +21,7 @@ Root scripts bundle tests, validate manifests, scan for secrets, generate `catal
   and runs `node --test` on `*.test.{ts,mjs}`.
 - `scripts/setup.mjs` — posts to `/admin/tg/setup` with `ADMIN_TOKEN`.
 - `scripts/validate.mjs` — validates `bots/*/bot.json` and `reservations/*.json` against `schema/`.
+- `scripts/check-workspaces.mjs` — a bot package may depend only on `@workers-lab/engine` and may not run anything during install; CI runs it before the install, `validate` includes it.
 - `scripts/scan-secrets.mjs` — scans for bot tokens, API keys, `.env`/`.dev.vars`, and student numbers.
 - `scripts/engine-guard.mjs` — blocks student PRs from modifying `workers-engine*`, `lab/`, or root config.
 - `scripts/changed-bots.mjs` — lists changed bot slugs for matrix CI `wrangler deploy --dry-run`.

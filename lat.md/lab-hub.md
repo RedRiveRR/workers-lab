@@ -23,7 +23,7 @@ Tasks are bundled from `tasks/tasks.json`; their status comes from `reservations
 
 Reservations are read from GitHub at one commit and cached in D1 (`hub_cache`, not KV, whose daily write quota is small) for five minutes; a push webhook expires the cache. When they cannot be read, no task is shown as free.
 
-The Mini App (`lab/hub/app/`) has a page per task (`#/task/<ID>`: brief, holders, finished bot) and a contributors page (`#/contributors`). Finished bots come from `catalog.json` on the `catalog` branch, contributors from GitHub; both are cached in `hub_cache`. Its content policy allows no outside images, so people show as initials.
+The Mini App (`lab/hub/app/`) has three tabs. Workers lists tasks as cards under *In progress*, *Open* and *Built*, each opening the task's page (`#/task/<ID>`: brief, holders, finished bot). Contributors is `#/contributors`. Cloudflare (`#/cloudflare`) shows a person the free-plan usage of their own account, with a read-only token stored encrypted in `hub_cf_accounts`; nothing is shared with the lab. An Admin tab appears when the server finds the signed-in user in `ADMIN_CHAT_IDS`; it links to the Access-protected `/admin` report and lists the owner commands, and grants nothing by itself. Finished bots come from `catalog.json` on the `catalog` branch, contributors from GitHub; both are cached in `hub_cache`. Its content policy allows no outside images, so people show as initials.
 
 ## One cron
 

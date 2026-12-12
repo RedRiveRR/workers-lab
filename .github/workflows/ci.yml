@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # before setup and install, so a refused package is never installed
+      - run: node scripts/check-workspaces.mjs
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

@@ -4,6 +4,7 @@ import {
   defineModule,
   escapeHtml,
   guarded,
+  isGlobalAdmin,
   json,
   ownerOnly,
   safeEqual,
@@ -13,7 +14,7 @@ import {
   type Env,
   type TaskContext,
 } from '@workers-lab/engine';
-import { expireReservations, fetchPrCiStatus, itemsOf, loadCatalog, loadContributors, loadTask, TASKS, type CatalogItem } from './catalog';
+import { expireReservations, fetchPrCiStatus, itemsOf, loadBots, loadCatalog, loadContributors, loadTask, TASKS, type CatalogItem } from './catalog';
 import {
   CARD_ACTIONS,
   cardDate,
@@ -122,14 +123,39 @@ function parseHandle(raw: string, usage: string): string {
 
 const STALE_NOTE = '\n\n⚠️ Reservation data is not available right now; try again in a few minutes.';
 
+/** The catalog plus what the Mini App's cards show: each task's goal and, once finished, its bot. */
 const hubCatalogEndpoint = defineEndpoint('hubCatalog', async (_input: Record<string, unknown>, c: EndpointContext) => {
-  return { ok: true, ...(await loadCatalog(c.env as HubEnv)) };
+  const env = c.env as HubEnv;
+  const [{ live, items }, bots] = await Promise.all([loadCatalog(env), loadBots(env)]);
+  return {
+    ok: true,
+    live,
+    items: items.map((item) => {
+      const bot = bots?.find((b) => b.id === item.id);
+      return {
+        ...item,
+        goal: TASKS.find((t) => t.id === item.id)?.goal,
+        ...(bot ? { bot: { name: bot.name, summary: bot.summary, github: bot.author.github, features: bot.features } } : {}),
+      };
+    }),
+  };
 });
+
+/** The engine answers a thrown error with a bare 500, so a form's mistake is returned as an answer instead. */
+async function explained<T>(work: () => Promise<T>): Promise<T | { ok: false; message: string }> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof UserError) return { ok: false, message: e.userMessage };
+    throw e;
+  }
+}
 
 const hubMyProgressEndpoint = defineEndpoint('hubMyProgress', async (_input: Record<string, unknown>, c: EndpointContext) => {
   const github = await watchedHandle(c.env.DB, c.user.id);
   const { live, items } = await loadCatalog(c.env as HubEnv);
-  return { ok: true, userId: c.user.id, github, live, items: github ? itemsOf(items, github) : [] };
+  // `admin` only decides whether the app shows the Admin tab; what that tab leads to checks for itself
+  return { ok: true, userId: c.user.id, admin: isGlobalAdmin(c as unknown as Parameters<typeof isGlobalAdmin>[0], c.user.id), github, live, items: github ? itemsOf(items, github) : [] };
 });
 
 const hubTaskEndpoint = defineEndpoint('hubTask', async (input: Record<string, unknown>, c: EndpointContext) => {
@@ -328,11 +354,11 @@ export const hubModule = defineModule({
     saveCfAccount: defineEndpoint('saveCfAccount', async (input: unknown, c: EndpointContext) => {
       const body = (input ?? {}) as { accountId?: string; token?: string };
       const env = c.env as CfAccountEnv;
-      return saveOwnCfAccount(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id, String(body.accountId ?? ''), String(body.token ?? ''));
+      return explained(() => saveOwnCfAccount(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id, String(body.accountId ?? ''), String(body.token ?? '')));
     }),
     getCfAccountUsage: defineEndpoint('getCfAccountUsage', async (_input: unknown, c: EndpointContext) => {
       const env = c.env as CfAccountEnv;
-      return getOwnCfUsage(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id);
+      return explained(() => getOwnCfUsage(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id));
     }),
     deleteCfAccount: defineEndpoint('deleteCfAccount', async (_input: unknown, c: EndpointContext) => {
       return deleteOwnCfAccount(c.env.DB, c.user.id);
@@ -434,8 +460,8 @@ export const hubModule = defineModule({
   },
 
   privacy: {
-    tr: 'Hub botu yalnızca isteğe bağlı GitHub kullanıcı eşlemenizi saklar; /forget ile silinir.',
-    en: 'The hub bot stores only your optional GitHub handle link; deleted by /forget.',
+    tr: 'Hub botu yalnızca isteğe bağlı GitHub kullanıcı eşlemenizi ve Mini App’te bağlarsanız Cloudflare hesap kimliğinizle şifrelenmiş API token’ınızı saklar; /forget ile silinir.',
+    en: 'The hub bot stores only your optional GitHub handle link and, if you connect it in the Mini App, your Cloudflare account ID and encrypted API token; deleted by /forget.',
   },
 
   async forget(db, userId) {
