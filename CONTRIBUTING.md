@@ -28,7 +28,7 @@ npm run check
 
 ## Step 2: Propose your vision (Priority #1) or reserve a task
 
-Your **first priority** is proposing your own original, genuinely useful product vision via the **💡 Vision & Own Idea Proposal** issue template (`WRK-30` / `WPT-20`). Alternatively, pick a multi-feature seed in [tasks/TASKS.md](tasks/TASKS.md) that is still available and claim it with one file (`reservations/<ID>.json`), opening a PR titled `reserve: WRK-xx`. Trivial 10–100 line single-command bots are not accepted; every PR must deliver a cohesive, tested, multi-feature system.
+Your **first priority** is proposing your own original, genuinely useful product vision via the **💡 Vision & Own Idea Proposal** issue template (`WRK-30` / `WPT-20`). These two tracks are open to everyone: after approval add `reservations/WRK-30-<your-github>.json` (or `WPT-20-…`). Alternatively, pick a multi-feature seed in [tasks/TASKS.md](tasks/TASKS.md) that is still available and claim it with one file (`reservations/<ID>.json`), opening a PR titled `reserve: WRK-xx`. Trivial 10–100 line single-command bots are not accepted; every PR must deliver a cohesive, tested, multi-feature system.
 
 ## Step 3: Create your bot
 
@@ -66,7 +66,7 @@ Bu depo hem açık kaynak topluluk katkılarına hem de İstinye Üniversitesi *
 
 ### Adım adım teslim süreci
 
-1. **Vizyon öner & Görev ayırt (`reserve:` PR):** Öncelikli olarak kendi vizyonunuz için "Vision & Own Idea Proposal" issue'su açıp onay alın (`WRK-30` / `WPT-20`), veya [tasks/TASKS.md](tasks/TASKS.md) listesinden boş bir kimlik seçin (`WRK-00` eğitmen örneğidir, alınamaz). Yalnızca `reservations/<ID>.json` dosyasını ekleyen `reserve: <ID>` başlıklı bir PR açın.
+1. **Vizyon öner & Görev ayırt (`reserve:` PR):** Öncelikli olarak kendi vizyonunuz için "Vision & Own Idea Proposal" issue'su açıp onay alın (`WRK-30` / `WPT-20`; bu iki alan herkese açıktır, dosya adı `reservations/WRK-30-<github>.json` olur), veya [tasks/TASKS.md](tasks/TASKS.md) listesinden boş bir kimlik seçin (`WRK-00` eğitmen örneğidir, alınamaz). Yalnızca `reservations/<ID>.json` dosyasını ekleyen `reserve: <ID>` başlıklı bir PR açın.
 2. **İskeleti oluştur:** `npm run new-bot -- <slug> --id <ID> --course <BGT207|MYO062> --github <kullanici>` komutu hem `bots/<slug>/workers/` hem de `bots/<slug>/tgcloud/` klasörlerini üretir.
 3. **Bölüm 1 — Cloudflare Workers (20 puan):** Botunuzu `@workers-lab/engine` modülü olarak geliştirin. En az **3 sunucusuz özelliği** anlamlı bir amaçla kullanın (KV, D1, R2, Queues, Cron, Inline Keyboard/Callback, Mini App Endpoint, Workers AI, Cloudflare Access / Tunnel, Durable Objects).
 4. **Bölüm 2 — Telegram Serverless `tgcloud` (20 puan):** Aynı fikri `bots/<slug>/tgcloud/` altında geliştirin (`handlers/`, `tasks/` içinde queue veya schedule, `schema.js` tablosu ya da endpoint + Mini App). `/privacy` ve `/forget` komutları zorunludur. İki platform aynı bot token'ını **paylaşamaz** — BotFather'dan iki ayrı test/proje botu oluşturun.

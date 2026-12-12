@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="base-reservation-0" x2="1" y2="1">
+      <stop stop-color="#0F141B" />
+      <stop offset="1" stop-color="#171F2A" />
+    </linearGradient>
+    <pattern id="grid-reservation-0" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#FFF" stroke-opacity="0.06" />
+    </pattern>
+    <radialGradient id="glow-reservation-0" gradientUnits="userSpaceOnUse" cx="1130" cy="190" r="500">
+      <stop stop-color="#4EA8FF" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#4EA8FF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#base-reservation-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#glow-reservation-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#grid-reservation-0)" stroke="none" />
+  <path d="M64 136V64h74m1004 0h74v72m0 368v72h-74m-1004 0H64v-72" fill="none" stroke="#7CC2FF" stroke-opacity="0.7" stroke-width="2" />
+  <g transform="translate(1081.92 113.92) scale(0.29750000000000004)">
+    <g fill="none" stroke="#E7ECF3" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M196 116V72L128 32 60 72v96l68 40 40-24" />
+      <path d="M153 150h55" stroke="#4EA8FF" />
+    </g>
+  </g>
+  <text x="96" y="96" font-size="18" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-weight="600" fill="#7CC2FF" text-anchor="start" letter-spacing="1.8">TASK RESERVATION</text>
+  <text x="96" y="168" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="54" font-weight="700" fill="#7CC2FF" text-anchor="start">{{kind_label}}</text>
+  <text x="461" y="168" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="50" font-weight="700" fill="#F8FAFC">#{{number}}</text>
+  <g data-if="is_draft">
+    <text x="660" y="168" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="start">DRAFT</text>
+  </g>
+  <text x="96" y="232" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="34" font-weight="650" fill="#F8FAFC" text-anchor="start">{{title_line1}}</text>
+  <g data-if="title_line2">
+    <text x="96" y="276" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="34" font-weight="650" fill="#F8FAFC" text-anchor="start">{{title_line2}}</text>
+  </g>
+  <path d="M88 385L1192 385" stroke="#263140" stroke-opacity="1" />
+  <text x="88" y="419" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#E2E8F0">@{{author}}</text>
+  <g data-if="bot_slug">
+    <text x="1192" y="419" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#E2E8F0" text-anchor="end">{{bot_slug}}</text>
+  </g>
+  <g data-if="head_branch">
+    <text x="88" y="451" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="1.8" text-anchor="start">HEAD</text>
+    <text x="88" y="479" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="start">{{head_branch}}</text>
+  </g>
+  <g data-if="base_branch">
+    <text x="1192" y="451" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#94A3B8" text-anchor="end" letter-spacing="1.8">BASE</text>
+    <text x="1192" y="479" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="end">{{base_branch}}</text>
+  </g>
+  <g data-if="task_id">
+    <rect x="88" y="495" width="122" height="40" rx="7" fill="#172A3F" stroke="#334155" />
+    <text x="101" y="524" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="26" font-weight="700" fill="#7CC2FF">{{task_id}}</text>
+  </g>
+  <g data-if="files_changed">
+    <text x="234" y="525" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="31" font-weight="700" fill="#F8FAFC">{{files_changed}} files</text>
+  </g>
+  <g data-if="additions">
+    <text x="452" y="525" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="31" font-weight="700" fill="#F8FAFC">+{{additions}}</text>
+  </g>
+  <g data-if="deletions">
+    <text x="616" y="525" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="31" font-weight="700" fill="#F8FAFC">−{{deletions}}</text>
+  </g>
+  <g data-if="commits">
+    <text x="780" y="525" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="31" font-weight="700" fill="#F8FAFC">{{commits}} × commit</text>
+  </g>
+  <g data-if="labels">
+    <text x="88" y="560" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#94A3B8">{{labels}}</text>
+  </g>
+  <text x="1192" y="560" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="end">{{date}}</text>
+</svg>

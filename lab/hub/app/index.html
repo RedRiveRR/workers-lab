@@ -41,6 +41,19 @@
       </form>
     </section>
 
+    <nav class="tabs">
+      <a id="tab-home" href="#/" class="active">Tasks</a>
+      <a id="tab-contributors" href="#/contributors">Contributors</a>
+    </nav>
+
+    <div id="view-task" hidden></div>
+
+    <section class="card" id="view-contributors" hidden>
+      <h2>Contributors</h2>
+      <ul id="people-list" class="list"></ul>
+    </section>
+
+    <div id="view-home">
     <section class="card" id="progress-card">
       <h2>My Progress</h2>
       <p id="progress-text" class="muted">Connecting to session…</p>
@@ -68,6 +81,7 @@
         <li>Test locally with <code>npm run check</code> and deploy with two separate BotFather tokens.</li>
       </ol>
     </section>
+    </div>
   </main>
 
   <script type="module" src="app.js"></script>

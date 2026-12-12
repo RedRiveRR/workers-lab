@@ -11,11 +11,19 @@ The hub combines a Workers bot, a Mini App and a Telegram Serverless twin on one
 - **Mini App (`/tg/app/`):** task catalog with "Reserve via PR" links and "My progress". Sign-in is Telegram `initData` inside Telegram; in a browser, the Telegram Login Widget or an email PIN behind Cloudflare Access.
 - **tgcloud twin:** `/tasks`, `/task`, `/github`, `/status` and a catalog Mini App on Telegram Serverless; every six hours it copies `tasks.json` from `master` and `catalog.json` from the `catalog` branch into its database. It runs as its own bot, so it mirrors the hub rather than taking load off it.
 
+## Group post cards
+
+Pull request, showcase, digest and security posts carry an image card rendered by GitHub Actions, sent by the hub itself.
+
+A Worker cannot render a PNG within the free CPU limit, so `lab/hub/workers/cards.ts` records the post in D1 and queues the text with a delay. `.github/workflows/cards.yml` renders the card with `lab/hub/cards/render/` and hands it back, authenticated by a GitHub identity token; whoever claims the row first sends, so nothing is posted twice and nothing is lost. A card arriving after the text replaces it; an hourly run catches late or held workflows. Pull requests run an empty trigger workflow and `cards.yml` follows it with `workflow_run`, from master, because GitHub blocks `pull_request_target` on public repositories.
+
 ## Catalog and reservations
 
-Tasks are bundled from `tasks/tasks.json`; their status comes from `reservations/` on `master`.
+Tasks are bundled from `tasks/tasks.json`; their status comes from `reservations/` on `master`. Tasks marked `open` (the own-idea tracks) stay available and list everyone who joined.
 
 Reservations are read from GitHub at one commit and cached in D1 (`hub_cache`, not KV, whose daily write quota is small) for five minutes; a push webhook expires the cache. When they cannot be read, no task is shown as free.
+
+The Mini App (`lab/hub/app/`) has a page per task (`#/task/<ID>`: brief, holders, finished bot) and a contributors page (`#/contributors`). Finished bots come from `catalog.json` on the `catalog` branch, contributors from GitHub; both are cached in `hub_cache`. Its content policy allows no outside images, so people show as initials.
 
 ## One cron
 

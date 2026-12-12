@@ -8,6 +8,8 @@ const searchInput = document.getElementById('search');
 const filterButtons = Array.from(document.querySelectorAll('.filters button'));
 
 let allItems = [];
+let myGithub = '';
+const REPO = 'https://github.com/keyvanarasteh/workers-lab';
 let activeCourse = 'ALL';
 
 // Three ways in, and the server decides who you are every time:
@@ -67,20 +69,24 @@ function renderCatalog() {
     const li = document.createElement('li');
     li.className = 'item';
 
-    const left = document.createElement('div');
+    const left = document.createElement('a');
+    left.className = 'item-link';
+    left.href = `#/task/${item.id}`;
     const title = document.createElement('div');
     title.className = 'item-title';
     title.textContent = `${item.id} — ${item.title}`;
     const meta = document.createElement('div');
     meta.className = 'item-meta';
-    meta.textContent = `${item.course} · ${item.status === 'unknown' ? 'status unavailable' : item.status}${item.github ? ` (@${item.github})` : ''}`;
+    const names = item.open ? item.takers.map((t) => t.github) : item.github ? [item.github] : [];
+    const state = item.status === 'unknown' ? 'status unavailable' : item.open ? 'open to everyone' : item.status;
+    meta.textContent = `${item.course} · ${state}${names.length ? ` (${names.map((n) => `@${n}`).join(', ')})` : ''}`;
     left.append(title, meta);
     li.appendChild(left);
 
     if (item.status === 'available') {
       const a = document.createElement('a');
       a.className = 'reserve-link';
-      a.href = `https://github.com/keyvanarasteh/workers-lab/new/master/reservations?filename=${encodeURIComponent(item.id)}.json`;
+      a.href = reserveUrl(item);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.textContent = 'Reserve →';
@@ -101,6 +107,130 @@ for (const btn of filterButtons) {
 }
 
 searchInput.addEventListener('input', renderCatalog);
+
+/** GitHub's "new file" page, filled in with the reservation. */
+function reserveUrl(item) {
+  const github = myGithub || 'YOUR-GITHUB-USERNAME';
+  const file = `${item.id}${item.open ? `-${github}` : ''}.json`;
+  const value = { id: item.id, github, course: item.course, status: 'reserved', date: new Date().toISOString().slice(0, 10) };
+  return `${REPO}/new/master/reservations?filename=${encodeURIComponent(file)}&value=${encodeURIComponent(`${JSON.stringify(value, null, 2)}\n`)}`;
+}
+
+/** An element with text children: nothing from the network is ever parsed as HTML. */
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c !== null && c !== undefined && c !== ''));
+  return node;
+}
+
+const outside = (href, text, className = '') => el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, text);
+const profile = (github) => outside(`https://github.com/${encodeURIComponent(github)}`, `@${github}`);
+const chips = (values) => el('div', { className: 'chips' }, ...values.map((v) => el('span', {}, v)));
+const bullets = (values) => el('ul', { className: 'plain' }, ...values.map((v) => el('li', {}, v)));
+const section = (title, ...children) => el('section', { className: 'card' }, el('h2', {}, title), ...children);
+
+function personRow(github, ...lines) {
+  return el('li', { className: 'item person' },
+    el('span', { className: 'avatar' }, github.slice(0, 2).toUpperCase()),
+    el('div', {}, el('div', { className: 'item-title' }, profile(github)), ...lines.filter(Boolean).map((l) => el('div', { className: 'item-meta' }, l))));
+}
+
+/** A note is free text; an issue of this repository named in it becomes a link instead of a bare address. */
+const ISSUE = /\s*(?:Vision issue:\s*)?(https:\/\/github\.com\/keyvanarasteh\/workers-lab\/issues\/\d+)/;
+function noteLink(note) {
+  const found = ISSUE.exec(note || '');
+  return found ? outside(found[1], 'Idea issue →') : '';
+}
+
+function taskPage({ live, task, reservations, bots }) {
+  const state = bots.length ? 'Completed' : reservations.length ? 'Reserved' : live ? 'Waiting for reservation' : 'Status unavailable';
+  const open = Boolean(task.open);
+  const canReserve = task.reservable && live && (open || (!reservations.length && !bots.length));
+  const parts = [
+    el('a', { className: 'back', href: '#/' }, '← All tasks'),
+    section(`${task.id} — ${task.title}`,
+      chips([task.course, state, ...(open ? ['Open to everyone'] : [])]),
+      el('p', {}, task.goal)),
+  ];
+  for (const bot of bots) {
+    parts.push(section(`Built: ${bot.name}`,
+      el('p', {}, bot.summary),
+      el('p', {}, 'By ', profile(bot.author.github), bot.author.name ? ` (${bot.author.name})` : ''),
+      chips([...bot.platforms, ...bot.features]),
+      bot.commands.length ? el('p', {}, `Commands: ${bot.commands.map((c) => `/${c}`).join(' ')}`) : '',
+      el('p', {}, outside(`${REPO}/tree/master/bots/${encodeURIComponent(bot.slug)}`, 'Source code →'), ' ',
+        bot.videoUrl ? outside(bot.videoUrl, 'Proof video →') : ''),
+      el('p', { className: 'muted' }, 'Interactive features, monitoring and settings for this bot are not here yet.')));
+  }
+  if (reservations.length) {
+    parts.push(section(open ? `On this track (${reservations.length})` : 'Reserved by',
+      el('ul', { className: 'list' }, ...reservations.map((r) => personRow(r.github,
+        r.name || '',
+        [r.status, r.date ? `since ${r.date}` : '', r.slug ? `bots/${r.slug}` : ''].filter(Boolean).join(' · '),
+        (r.note || '').replace(ISSUE, ''),
+        noteLink(r.note),
+        r.pr ? outside(r.pr, 'Pull request →') : '')))));
+  }
+  if (canReserve) {
+    parts.push(section(open ? 'Join with your own idea' : 'Reserve this task',
+      el('p', {}, open
+        ? 'Open a Vision & Own Idea issue first. Once it is approved, add your reservation file.'
+        : `Open a pull request titled "reserve: ${task.id}" that adds reservations/${task.id}.json.`),
+      el('p', {},
+        open ? outside(`${REPO}/issues/new?template=own_idea.yml`, 'Propose an idea →') : '', ' ',
+        outside(reserveUrl(task), 'Reserve →'))));
+  }
+  parts.push(section('Brief',
+    el('p', {}, 'Features'), chips(task.features),
+    el('p', {}, `Commands: ${task.commands.map((c) => `/${c}`).join(' ')}`),
+    el('p', {}, `Security focus: ${task.securityFocus}`),
+    el('p', {}, 'Done when'), bullets(task.doneWhen)));
+  return parts;
+}
+
+async function showTask(id) {
+  const view = $('view-task');
+  view.replaceChildren(el('p', { className: 'muted' }, 'Loading…'));
+  const page = await api('hubTask', { id });
+  if (route().id !== id) return; // another page was opened meanwhile
+  view.replaceChildren(...(page.ok ? taskPage(page) : [el('p', { className: 'muted' }, 'There is no such task.')]));
+}
+
+async function showContributors() {
+  const list = $('people-list');
+  list.replaceChildren(el('li', { className: 'muted' }, 'Loading…'));
+  const { live, people } = await api('hubContributors');
+  list.replaceChildren(
+    ...people.map((p) => personRow(p.github,
+      [p.name, p.maintainer ? 'maintainer' : '', p.commits ? `${p.commits} commit${p.commits === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
+      p.tasks.length ? p.tasks.map((t) => `${t.id} (${t.status})`).join(', ') : '')),
+    ...(live ? [] : [el('li', { className: 'muted' }, 'This list may be incomplete right now.')]),
+  );
+}
+
+/** `#/task/WRK-01`, `#/contributors`, anything else is the catalog (Telegram puts its own data in the fragment). */
+function route() {
+  const task = /^#\/task\/((?:WRK|WPT)-\d\d)$/.exec(location.hash);
+  if (task) return { name: 'task', id: task[1] };
+  return { name: location.hash === '#/contributors' ? 'contributors' : 'home' };
+}
+
+async function render() {
+  if (!authorization()) return;
+  const { name, id } = route();
+  for (const view of ['home', 'task', 'contributors']) $(`view-${view}`).hidden = view !== name;
+  $('tab-home').className = name === 'contributors' ? '' : 'active';
+  $('tab-contributors').className = name === 'contributors' ? 'active' : '';
+  if (name === 'home') tg?.BackButton?.hide();
+  else tg?.BackButton?.show();
+  try {
+    if (name === 'task') await showTask(id);
+    if (name === 'contributors') await showContributors();
+    fail('');
+  } catch (err) {
+    fail(err.message);
+  }
+}
 
 async function load() {
   fail('');
@@ -123,6 +253,8 @@ async function load() {
 
   try {
     const prog = await api('hubMyProgress');
+    myGithub = prog.github || '';
+    renderCatalog();
     if (!prog.github) {
       progressText.textContent = 'Send /github <username> to the bot, then reopen this page.';
     } else if (prog.items.length) {
@@ -137,6 +269,7 @@ async function load() {
     progressText.textContent = 'Could not load your progress.';
     fail(err.message);
   }
+  await render();
 }
 
 function showLogin() {
@@ -207,6 +340,8 @@ async function offerPin() {
   }
 }
 
+window.addEventListener('hashchange', render);
+tg?.BackButton?.onClick(() => { location.hash = '#/'; });
 $('tg-login').addEventListener('click', telegramLogin);
 $('link-form').addEventListener('submit', linkSubmit);
 $('logout').addEventListener('click', logout);
@@ -215,7 +350,8 @@ $('open-bot').href = meta('tg-bot') ? `https://t.me/${encodeURIComponent(meta('t
 // A PIN sign-in comes back with the token, or with "link first", in the fragment. Read it, then wipe it.
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (fragment.get('token')) sessionStorage.setItem(KEY, fragment.get('token'));
-if (location.hash && !inTelegram) history.replaceState(null, '', location.pathname + location.search);
+// a page link (#/…) stays
+if ((fragment.get('token') || fragment.get('pin')) && !inTelegram) history.replaceState(null, '', location.pathname + location.search);
 
 if (inTelegram) {
   load();

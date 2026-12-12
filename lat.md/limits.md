@@ -53,7 +53,7 @@ Every engine change and student module MUST follow these rules so shared Cloudfl
 
 ## Static assets and service bindings
 
-Requests for static files are free only if no Worker code runs, and calls over a service binding are not billed as requests.
+Requests for static files are free only if no Worker code runs, and calls over a service binding are not billed as requests, unless Workers Cache is enabled.
 
 The engine serves `/tg/app/*` through the Worker to add its security headers and login settings, so each Mini App file counts as a request. Narrowing `run_worker_first` alone changes nothing there, because those paths match no asset file.
 

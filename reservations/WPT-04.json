@@ -1,0 +1,9 @@
+{
+  "id": "WPT-04",
+  "github": "GvnTech-cmd",
+  "course": "MYO062",
+  "slug": "pentester-workbench",
+  "note": "Pentester Workbench — offline JWT audit, CVSS 3.1/4.0 scorer, codec transformer, hash identifier, and Mini App.",
+  "status": "reserved",
+  "date": "2026-12-12"
+}

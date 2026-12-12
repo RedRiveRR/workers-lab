@@ -1,4 +1,5 @@
 import { processAdvisories } from './runner';
+import { safeEqualStr } from './safe-equal';
 import { extractCveIds, extractCweIds, fetchJson, fetchText } from './sources/common';
 import { parseCveV5Json } from './sources/githubRepos';
 import type { AdvisoryItem, Env, Severity } from './types';
@@ -22,7 +23,7 @@ async function verifyGithubSignature(
     Array.from(new Uint8Array(sig))
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
-  return expected === signatureHeader;
+  return safeEqualStr(expected, signatureHeader);
 }
 
 interface GitHubPushPayload {
@@ -34,15 +35,11 @@ interface GitHubPushPayload {
 }
 
 export async function handleGitHubWebhook(req: Request, env: Env): Promise<Response> {
+  // no secret configured means no sender can be verified: refuse
+  if (!env.WEBHOOK_SECRET) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const rawBody = await req.text();
-  if (env.WEBHOOK_SECRET) {
-    const valid = await verifyGithubSignature(
-      env.WEBHOOK_SECRET,
-      rawBody,
-      req.headers.get('x-hub-signature-256'),
-    );
-    if (!valid) return Response.json({ error: 'Invalid GitHub signature' }, { status: 401 });
-  }
+  const valid = await verifyGithubSignature(env.WEBHOOK_SECRET, rawBody, req.headers.get('x-hub-signature-256'));
+  if (!valid) return Response.json({ error: 'Invalid GitHub signature' }, { status: 401 });
 
   let payload: GitHubPushPayload;
   try {
@@ -111,11 +108,9 @@ interface OpenCveWebhookPayload {
 }
 
 export async function handleOpenCveWebhook(req: Request, env: Env): Promise<Response> {
-  if (env.WEBHOOK_SECRET) {
-    const token = req.headers.get('x-webhook-secret') ?? new URL(req.url).searchParams.get('secret');
-    if (token !== env.WEBHOOK_SECRET) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  const token = req.headers.get('x-webhook-secret') ?? new URL(req.url).searchParams.get('secret');
+  if (!env.WEBHOOK_SECRET || token === null || !safeEqualStr(token, env.WEBHOOK_SECRET)) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let body: OpenCveWebhookPayload;

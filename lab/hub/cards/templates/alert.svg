@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="base-alert-0" x2="1" y2="1">
+      <stop stop-color="#0F141B" />
+      <stop offset="1" stop-color="#171F2A" />
+    </linearGradient>
+    <pattern id="grid-alert-0" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#FFF" stroke-opacity="0.06" />
+    </pattern>
+    <radialGradient id="glow-alert-0" gradientUnits="userSpaceOnUse" cx="1130" cy="190" r="500">
+      <stop stop-color="#4EA8FF" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#4EA8FF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#base-alert-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#glow-alert-0)" stroke="none" />
+  <rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#grid-alert-0)" stroke="none" />
+  <path d="M64 136V64h74m1004 0h74v72m0 368v72h-74m-1004 0H64v-72" fill="none" stroke="#FBBF24" stroke-opacity="0.7" stroke-width="2" />
+  <g transform="translate(1081.92 113.92) scale(0.29750000000000004)">
+    <g fill="none" stroke="#E7ECF3" stroke-width="16" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M196 116V72L128 32 60 72v96l68 40 40-24" />
+      <path d="M153 150h55" stroke="#4EA8FF" />
+    </g>
+  </g>
+  <text x="96" y="96" font-size="18" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-weight="600" fill="#FBBF24" text-anchor="start" letter-spacing="1.8">SECURITY ADVISORY</text>
+  <text x="96" y="198" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="60" font-weight="750" fill="#FBBF24" text-anchor="start">{{cve_id}}</text>
+  <text x="96" y="273" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="43" font-weight="650" fill="#F8FAFC" text-anchor="start">{{title_line1}}</text>
+  <g data-if="title_line2">
+    <text x="96" y="321" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="43" font-weight="650" fill="#F8FAFC" text-anchor="start">{{title_line2}}</text>
+  </g>
+  <path d="M88 413L1192 413" stroke="#263140" stroke-opacity="1" />
+  <text x="88" y="454" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#94A3B8" letter-spacing="1.8">SOURCE</text>
+  <text x="88" y="500" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="36" font-weight="650" fill="#F8FAFC">{{source}}</text>
+  <g data-if="cvss">
+    <text x="1192" y="454" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="18" font-weight="600" fill="#FBBF24" text-anchor="end" letter-spacing="1.8">CVSS</text>
+    <text x="1192" y="500" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="42" font-weight="750" fill="#FBBF24" text-anchor="end">{{cvss}}</text>
+  </g>
+  <g data-if="published">
+    <text x="88" y="557" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="24" font-weight="500" fill="#94A3B8">{{published}}</text>
+  </g>
+</svg>

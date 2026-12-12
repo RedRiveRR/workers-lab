@@ -5,6 +5,7 @@
 import { defineModule, type BotContext, type TaskContext } from '@workers-lab/engine';
 import rceWatch, { pollSources } from '../../../bots/rce-watch/workers/module';
 import type { Advisory } from '../../../bots/rce-watch/workers/feeds';
+import { alertProps, queuePost, type CardEnv } from './cards';
 
 /** The first poll only records what already exists, so the topic is not flooded with old advisories. */
 export async function pollForHub(c: BotContext): Promise<void> {
@@ -22,11 +23,16 @@ export const hubRceWatch = defineModule({
       const env = c.env as typeof c.env & { HUB_GROUP_ID?: string; HUB_TOPIC_SECURITY?: string };
       // rce-watch alerts in batches; only the first one (no cursor) posts to the group
       if (!item?.id || item.cursor !== undefined || !env.HUB_GROUP_ID) return;
-      await c.enqueue('sendTopicAlert', {
-        chatId: Number(env.HUB_GROUP_ID),
-        threadId: Number(env.HUB_TOPIC_SECURITY) || undefined,
-        text: `<b>${item.id.replace(/[^A-Za-z0-9-]/g, '')}</b> (CISA KEV)\nhttps://nvd.nist.gov/vuln/detail/${encodeURIComponent(item.id)}`,
-      });
+      await queuePost(env as unknown as CardEnv, {
+        key: `alert:${item.id}`,
+        template: 'alert',
+        props: alertProps(item, new Date()),
+        post: {
+          chatId: Number(env.HUB_GROUP_ID),
+          threadId: Number(env.HUB_TOPIC_SECURITY) || undefined,
+          text: `<b>${item.id.replace(/[^A-Za-z0-9-]/g, '')}</b> (CISA KEV)\nhttps://nvd.nist.gov/vuln/detail/${encodeURIComponent(item.id)}`,
+        },
+      }, 3600);
     },
   },
 });

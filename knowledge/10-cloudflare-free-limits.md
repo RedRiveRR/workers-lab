@@ -31,6 +31,8 @@ relying on a number. "Daily" resets at 00:00 UTC. Quotas are **per account**, sh
 
 - Asset requests are free and unlimited, **unless** `run_worker_first` sends them through the Worker.
 - 20,000 files per version, 25 MiB per file.
+- With [Workers Cache](https://developers.cloudflare.com/workers/cache/) enabled, static files and service-binding calls
+  are billed as requests too.
 
 ## KV
 [limits](https://developers.cloudflare.com/kv/platform/limits/) · [pricing](https://developers.cloudflare.com/kv/platform/pricing/)
@@ -95,6 +97,29 @@ relying on a number. "Daily" resets at 00:00 UTC. Quotas are **per account**, sh
 | Durable Objects (SQLite only) | 100,000 requests and 13,000 GB-s / day; 5 M rows read, 100,000 written / day; 5 GB | [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) |
 | Workers AI | 10,000 Neurons / day | [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
 | R2 (Standard) | 10 GB-month; 1 M class A and 10 M class B operations / month; no egress fee | [pricing](https://developers.cloudflare.com/r2/pricing/) |
+
+## Other services
+None of these are used by the engine or the hub. Check the source before building on one, and note that
+`npm run usage` does not report them.
+
+| Product | Free | Source |
+|:--|:--|:--|
+| Workflows | instances share the 100,000 Workers requests / day; 100 running at once; 100 created / s; 100 MB state per instance, kept 3 days | [limits](https://developers.cloudflare.com/workflows/reference/limits/) |
+| Pages | 500 builds / month, 1 at a time, 20 min each; 20,000 files per site; 100 custom domains per project; Functions count as Workers requests | [limits](https://developers.cloudflare.com/pages/platform/limits/) |
+| Workers Builds | 3,000 build minutes / month, 1 at a time, 20 min each | [limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/) |
+| Hyperdrive | 100,000 database queries / day; 10 databases; about 20 origin connections each | [pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing/) |
+| Vectorize | 30 M queried vector dimensions / month; 5 M stored; 100 indexes; 1,536 dimensions per vector | [pricing](https://developers.cloudflare.com/vectorize/platform/pricing/) |
+| AI Search | 100 instances; 100,000 files per instance | [limits](https://developers.cloudflare.com/ai-search/platform/limits-pricing/) |
+| AI Gateway | 10 gateways; logs follow Workers Logs, or 100,000 stored for gateways from before 24 September 2026 | [limits](https://developers.cloudflare.com/ai-gateway/reference/limits/) |
+| Browser Run | 10 browser minutes / day; 3 browsers at once; 1 new every 20 s; 1 quick action every 10 s; 5 crawl jobs / day of 100 pages | [limits](https://developers.cloudflare.com/browser-run/limits/) |
+| Analytics Engine | 100,000 data points and 10,000 read queries / day; 250 points per invocation | [pricing](https://developers.cloudflare.com/analytics/analytics-engine/pricing/) |
+| Images | 5,000 unique transformations / month; no image storage | [pricing](https://developers.cloudflare.com/images/pricing/) |
+| Email Routing | 200 rules per domain; 200 destination addresses; 25 MiB per message | [limits](https://developers.cloudflare.com/email-service/platform/limits/) |
+| Turnstile | 20 widgets | [plans](https://developers.cloudflare.com/turnstile/plans/) |
+| Tunnel | 1,000 tunnels | [pricing](https://developers.cloudflare.com/tunnel/features/tunnels-for-platforms/) |
+
+Workers AI also limits request rates (text generation: 300 a minute), and some models need the paid plan
+([limits](https://developers.cloudflare.com/workers-ai/platform/limits/)).
 
 ## Where this repository meets these limits
 
