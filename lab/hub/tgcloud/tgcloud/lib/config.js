@@ -7,7 +7,7 @@ import { chunkLines, escapeHtml } from './engine/format.js';
 import { UserError } from './engine/validate.js';
 import { findTask, listTasks, requestRefresh, watchedHandle } from './catalog.js';
 
-const MARK = { available: '🟢', example: '⭐' };
+const MARK = { available: '🟢', open: '🟢', example: '⭐' };
 
 function parseHandle(raw, usage) {
   const handle = raw.trim().replace(/^@/, '');
@@ -62,7 +62,7 @@ export const commands = {
     run: async ({ userId, args, reply }) => {
       const saved = args.trim() ? null : await watchedHandle(userId);
       const handle = saved ?? parseHandle(args, 'Usage: /status <github-username>, or save yours with /github <username>');
-      const mine = (await loaded()).filter((t) => t.github?.toLowerCase() === handle.toLowerCase());
+      const mine = (await loaded()).filter((t) => t.github?.toLowerCase().split(', @').includes(handle.toLowerCase()));
       if (!mine.length) return reply(`No reservation found for @${escapeHtml(handle)}.`);
       await reply(`<b>Status for @${escapeHtml(handle)}</b>\n${mine.map((t) => `• <code>${escapeHtml(t.id)}</code> ${escapeHtml(t.title)} — ${escapeHtml(t.status)}`).join('\n')}`);
     },

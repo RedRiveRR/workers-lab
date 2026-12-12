@@ -65,3 +65,11 @@ test('/refresh is closed to non-admins', async () => {
   await bot.message(msg('/refresh'));
   assert.equal(queued.length, 1);
 });
+
+test('mergeCatalog keeps an own-idea track open and names everyone on it', () => {
+  const [row] = mergeCatalog(
+    { tasks: [{ id: 'WRK-30', course: 'BGT207', title: 'Own idea', goal: 'g', open: true }] },
+    { reservations: [{ id: 'WRK-30', github: 'a', status: 'reserved' }, { id: 'WRK-30', github: 'b', status: 'reserved' }] },
+  );
+  assert.deepEqual([row.status, row.github], ['open', 'a, @b']);
+});

@@ -1,0 +1,10 @@
+{
+  "id": "WRK-30",
+  "name": "Ada Mert Kızılırmak",
+  "github": "RedRiveRR",
+  "course": "BGT207",
+  "slug": "zt-drift-guard",
+  "note": "Zero Trust Drift Guard — Cloudflare Zero Trust posture diffing & rule simulator. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/30",
+  "status": "reserved",
+  "date": "2026-12-12"
+}

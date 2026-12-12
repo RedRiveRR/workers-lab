@@ -9,7 +9,12 @@ export interface PullRequestPayload {
   changed_files?: number;
   additions?: number;
   deletions?: number;
+  commits?: number;
+  draft?: boolean;
+  updated_at?: string;
+  labels?: { name?: string }[];
   head?: { ref?: string };
+  base?: { ref?: string };
   user?: { login?: string; type?: string };
 }
 
@@ -20,6 +25,8 @@ export interface ShowcaseMedia {
 
 export interface ShowcasePost {
   text: string;
+  /** fits under an image (1,024 characters), with or without pull request media */
+  caption: string;
   fallbackText: string;
   media: ShowcaseMedia[];
   hasProofPreview: boolean;
@@ -149,16 +156,54 @@ export function extractMediaAndProofs(body: string): { media: ShowcaseMedia[]; p
   return { media, proofUrls };
 }
 
-function redactStudentNumbers(text: string): string {
+export function redactStudentNumbers(text: string): string {
   return text.replace(/\b\d{8,12}\b/g, '[redacted]');
 }
 
-function stripMentions(text: string): string {
+export function stripMentions(text: string): string {
   return text.replace(/(^|[\s(>])@([a-zA-Z0-9_-]{1,39})\b/g, '$1$2');
 }
 
+/** Cuts to `max` characters, ending with `…` when something was cut. */
+export function cut(value: string, max: number): string {
+  const chars = Array.from(value);
+  return chars.length <= max ? value : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
+}
+
+const CODE_SPAN = /(`+)([^`\n]+?)\1/g;
+
+/**
+ * The Markdown of one line or a few, as Telegram HTML: `code` and **bold**. Everything is escaped and every tag is
+ * closed, so text that was cut in the middle of a mark stays valid and shows the mark as written.
+ */
+export function renderMarkdown(text: string): string {
+  const code: string[] = [];
+  const held = text.replace(/\u0000/g, '').replace(CODE_SPAN, (_, __, inner: string) => `\u0000${code.push(inner) - 1}\u0000`);
+  return escapeHtml(held)
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${escapeHtml(code[Number(i)]!)}</code>`);
+}
+
+/** What Telegram counts against its limits: the text without tags, each entity as one character. */
+export const visibleLength = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&(?:lt|gt|amp|quot|#39);/g, '_').length;
+
+/** A last guard before sending: HTML that is still too long goes out as plain text, cut with `…`. */
+export function fitHtml(html: string, limit: number): string {
+  if (visibleLength(html) <= limit) return html;
+  const plain = html.replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  // by UTF-16 units, as Telegram counts, without splitting a surrogate pair
+  return escapeHtml(plain.slice(0, limit - 1).replace(/[\ud800-\udbff]$/, '').trimEnd() + '…');
+}
+
 export function extractSummary(body: string): string {
-  const withoutComments = body.replace(/<!--[\s\S]*?-->/g, '\n');
+  const code: string[] = [];
+  const withoutComments = body
+    .replace(/<!--[\s\S]*?-->/g, '\n')
+    .replace(/\u0000/g, '')
+    .replace(/^[ \t]*(```|~~~)[\s\S]*?(?:^[ \t]*\1[^\n]*$|(?![\s\S]))/gm, '\n')
+    // inline code is set aside so that the HTML and link removal below leaves it alone
+    .replace(CODE_SPAN, (span: string) => `\u0000${code.push(span) - 1}\u0000`);
   const withoutMedia = withoutComments
     .replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, '\n')
     .replace(/<(img|video|source)\b[^>]*>/gi, '\n')
@@ -172,6 +217,7 @@ export function extractSummary(body: string): string {
     let line = rawLine.trim();
     if (!line) continue;
     if (/^[-*_]{3,}$/.test(line)) continue;
+    if (line.startsWith('|')) continue; // tables do not fit a message
     if (/^[-*]\s*\[\s\]/.test(line)) continue;
     if (/^#{1,6}\s*/.test(line)) {
       const heading = line.replace(/^#{1,6}\s*/, '').trim();
@@ -184,6 +230,7 @@ export function extractSummary(body: string): string {
     } else if (/^[-*]\s+/.test(line)) {
       line = '• ' + line.replace(/^[-*]\s+/, '').trim();
     }
+    line = line.replace(/^>\s*/, '').replace(/\u0000(\d+)\u0000/g, (_, i: string) => code[Number(i)]!);
     line = stripMentions(redactStudentNumbers(line)).replace(/\s+/g, ' ').trim();
     if (!line || line === '•') continue;
     lines.push(line);
@@ -206,7 +253,8 @@ function extractTaskAndBot(pr: PullRequestPayload, body: string): { taskId?: str
     }
   }
   if (!botName && pr.head?.ref) {
-    const refMatch = pr.head.ref.match(/^(?:bot|feat|fix|submission)\/([a-z0-9][a-z0-9-]{1,39})$/i);
+    // only branches that name a bot: a `fix/…` or `feat/…` branch usually does not
+    const refMatch = pr.head.ref.match(/^(?:bot|submission)\/([a-z0-9][a-z0-9-]{1,39})$/i);
     if (refMatch?.[1]) {
       const slug = refMatch[1].toLowerCase();
       if (slug !== '_template' && slug !== 'showcase') botName = slug;
@@ -234,7 +282,7 @@ function renderPost(
         ? ` <a href="${escapeHtml(prUrl)}">#${prNum}</a>`
         : ` #${prNum}`
       : '';
-    lines.push(`🎬 <b>PR merged</b>${numPart}: ${escapeHtml(titleText)}`);
+    lines.push(`🎬 <b>PR merged</b>${numPart}: ${renderMarkdown(titleText)}`);
     lines.push(`by <code>${escapeHtml(author)}</code>`);
 
     const tags: string[] = [];
@@ -249,7 +297,7 @@ function renderPost(
       lines.push(`📊 ${files} file${files === 1 ? '' : 's'} (+${add} / -${del})`);
     }
 
-    if (summaryText) lines.push('', escapeHtml(summaryText));
+    if (summaryText) lines.push('', renderMarkdown(summaryText));
     if (proofUrl) lines.push('', `🎥 <a href="${escapeHtml(proofUrl)}">Proof video</a>`);
     return lines.join('\n');
   };
@@ -292,12 +340,12 @@ export function buildShowcasePost(pr: PullRequestPayload): ShowcasePost {
   const proofUrl = proofUrls[0];
 
   const fallbackText = renderPost(pr, summary, proofUrl, taskId, botName, MAX_MESSAGE);
-  const text = media.length > 0
-    ? renderPost(pr, summary, proofUrl, taskId, botName, MAX_CAPTION)
-    : fallbackText;
+  const caption = renderPost(pr, summary, proofUrl, taskId, botName, MAX_CAPTION);
+  const text = media.length > 0 ? caption : fallbackText;
 
   return {
     text,
+    caption,
     fallbackText,
     media,
     hasProofPreview: Boolean(proofUrl),

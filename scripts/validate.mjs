@@ -173,6 +173,8 @@ if (existsSync(botsDir)) {
 
 // 2. Validate reservations/<ID>.json
 const resDir = join(root, 'reservations');
+// open tracks take one file per student: <ID>-<github>.json (the first holders keep <ID>.json)
+const openIds = new Set(loadJson(join(root, 'tasks', 'tasks.json')).tasks.filter((t) => t.open).map((t) => t.id));
 if (existsSync(resDir)) {
   const activeByAuthorTrack = new Map();
   for (const entry of readdirSync(resDir, { withFileTypes: true })) {
@@ -181,7 +183,7 @@ if (existsSync(resDir)) {
       errors.push(`reservations/${entry.name}: unexpected non-JSON file`);
       continue;
     }
-    const expectedId = entry.name.slice(0, -5);
+    const stem = entry.name.slice(0, -5);
     const resPath = join(resDir, entry.name);
     const rel = `reservations/${entry.name}`;
 
@@ -196,8 +198,9 @@ if (existsSync(resDir)) {
     reservationCount += 1;
     validateSchema(data, reservationSchema, rel, errors);
 
-    if (data.id && data.id !== expectedId) {
-      errors.push(`${rel}: id "${data.id}" must match filename "${expectedId}"`);
+    const names = openIds.has(data.id) ? [`${data.id}-${data.github}`, data.id] : [data.id];
+    if (data.id && !names.includes(stem)) {
+      errors.push(`${rel}: the file must be named reservations/${names[0]}.json`);
     }
     if (data.id === 'WRK-00') {
       errors.push(`${rel}: WRK-00 is reserved for the instructor example and cannot be claimed`);

@@ -20,16 +20,23 @@ function initData(): string {
 }
 
 /** Runs app.js with a minimal page, its requests answered by the real hub Worker. */
-async function runApp(tgInitData: string) {
+async function runApp(tgInitData: string, hash = '') {
   const elements = new Map<string, Record<string, unknown>>();
-  const element = () => ({ textContent: '', value: '', hidden: false, classList: { add() {}, remove() {} }, addEventListener() {}, append() {}, appendChild() {} });
+  const element = () => {
+    const node = {
+      textContent: '', value: '', hidden: false, className: '', children: [] as unknown[], classList: { add() {}, remove() {} }, addEventListener() {},
+      append(...c: unknown[]) { node.children.push(...c); }, appendChild(c: unknown) { node.children.push(c); },
+      replaceChildren(...c: unknown[]) { node.children = c; },
+    };
+    return node;
+  };
   const byId = (id: string) => elements.get(id) ?? elements.set(id, element()).get(id)!;
   const document = {
     getElementById: byId, querySelector: () => null, querySelectorAll: () => [], createElement: element, head: element(),
   };
   const DB = cacheDb();
   await DB.prepare('INSERT INTO hub_cache (key, value) VALUES (?, ?)')
-    .bind('hub:reservations', JSON.stringify({ at: Date.now(), commit: 'c', complete: true, files: {} }))
+    .bind('hub:reservations:3', JSON.stringify({ at: Date.now(), commit: 'c', complete: true, files: {} }))
     .run();
   const { core } = fakeCore({ TELEGRAM_BOT_TOKEN: BOT_TOKEN, DB });
   const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
@@ -38,10 +45,13 @@ async function runApp(tgInitData: string) {
     paths.push(path);
     return worker.fetch(new Request(`https://workers.qrofessor.com${path}`, init), core.env as Env, ctx);
   };
-  const window = { Telegram: tgInitData ? { WebApp: { initData: tgInitData, ready() {} } } : undefined };
+  await DB.prepare('INSERT INTO hub_cache (key, value) VALUES (?, ?)')
+    .bind('hub:bots', JSON.stringify({ at: Date.now(), value: [] }))
+    .run();
+  const window = { Telegram: tgInitData ? { WebApp: { initData: tgInitData, ready() {} } } : undefined, addEventListener() {} };
   new Function('window', 'document', 'fetch', 'sessionStorage', 'location', 'history', source)(
     window, document, fetchApp, { getItem: () => null, setItem() {}, removeItem() {} },
-    { hash: '', pathname: '/tg/app/', search: '' }, { replaceState() {} },
+    { hash, pathname: '/tg/app/', search: '' }, { replaceState() {} },
   );
   for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 2));
   return { byId, paths };
@@ -58,4 +68,18 @@ test('hub Mini App offers sign-in in a browser and hides PIN while Access is not
   assert.equal(byId('login').hidden, false);
   assert.equal(byId('pin-login').hidden, true);
   assert.deepEqual(paths, ['/tg/auth/pin']);
+});
+
+/** All the text in a stub element's tree. */
+const textOf = (node: unknown): string =>
+  typeof node === 'string' ? node : [(node as { textContent?: string }).textContent, ...((node as { children?: unknown[] }).children ?? []).map(textOf)].join(' ');
+
+test('hub Mini App shows a task page with its brief while nobody holds it', async () => {
+  const { byId } = await runApp(initData(), '#/task/WRK-03');
+  assert.equal(byId('error').textContent, '');
+  assert.equal(byId('view-home').hidden, true);
+  const text = textOf(byId('view-task'));
+  assert.match(text, /Waiting for reservation/);
+  assert.match(text, /Domain Posture/);
+  assert.match(text, /Reserve this task/);
 });

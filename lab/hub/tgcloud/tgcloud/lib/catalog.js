@@ -15,7 +15,11 @@ export function mergeCatalog(taskFile, catalog) {
   }
   for (const b of catalog.bots ?? []) taken.set(b.id, { status: 'done', github: b.author?.github });
   return (taskFile.tasks ?? []).map((t) => {
-    const found = taken.get(t.id);
+    // an open track is held by many: every name goes in one column, shown as "@a, @b"
+    const takers = [...(catalog.reservations ?? []).filter((r) => r.status !== 'released'), ...(catalog.bots ?? []).map((b) => ({ id: b.id, github: b.author?.github }))]
+      .filter((r) => r.id === t.id && r.github)
+      .map((r) => r.github);
+    const found = t.open ? { status: 'open', github: [...new Set(takers)].join(', @') || null } : taken.get(t.id);
     return {
       id: t.id,
       course: t.course,

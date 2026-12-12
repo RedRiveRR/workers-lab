@@ -1,0 +1,15 @@
+# Does nothing by itself: its completion starts cards.yml, which runs from master with an identity token.
+# It needs no permissions and checks out nothing.
+name: Cards trigger
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed, edited, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'

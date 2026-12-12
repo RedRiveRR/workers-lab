@@ -1,6 +1,6 @@
 <!--
 workers-lab PR template.
-- Task reservation PR: title `reserve: WRK-xx` or `reserve: WPT-xx`, touches only `reservations/<ID>.json`.
+- Task reservation PR: title `reserve: WRK-xx` or `reserve: WPT-xx`, touches only `reservations/<ID>.json` (`WRK-30` / `WPT-20`: `<ID>-<github>.json`).
 - Student submission PR: touches only `bots/<slug>/` and `reservations/<ID>.json`.
 - Engine / docs PR: separate PR, reviewed by CODEOWNERS.
 -->
