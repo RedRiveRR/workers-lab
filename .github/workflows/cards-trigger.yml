@@ -4,7 +4,7 @@ name: Cards trigger
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, closed, edited, ready_for_review, converted_to_draft]
+    types: [opened, reopened, closed, ready_for_review, converted_to_draft]
 
 permissions: {}
 

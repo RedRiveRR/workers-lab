@@ -1,0 +1,10 @@
+{
+  "id": "WRK-30",
+  "name": "Muhammet Eren Çapan",
+  "github": "Winslowe",
+  "course": "BGT207",
+  "slug": "fleet-shield",
+  "note": "Fleet Shield — federated blocklist & firewall orchestrator for small server fleets. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/62",
+  "status": "reserved",
+  "date": "2026-12-13"
+}

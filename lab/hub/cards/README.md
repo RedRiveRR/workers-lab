@@ -4,12 +4,22 @@ The hub posts to the `workers-lab` group as the main bot. These posts carry an i
 
 | Post | Topic | Sound | Template | Plain text instead after |
 |:--|:--|:--|:--|:--|
-| pull request opened, reopened, new commits, ready, draft, edited, closed | PRs & CI | silent | `pr`, or `reservation` for `reserve:` titles | 4 minutes |
+| pull request opened, reopened, ready, draft, closed | PRs & CI | silent | `pr`, or `reservation` for `reserve:` titles | 4 minutes |
 | pull request merged, with the author's screenshots | Showcase | silent | `showcase` | 4 minutes |
 | daily digest | Announcements | yes | `digest` | 1 hour |
 | new actively exploited RCE (CISA KEV) | Security | yes | `alert` | 1 hour |
 
-Other pull request actions (labels, assignees, reviews) and `/announce` stay text only. CI results are not posted.
+Other pull request actions (new commits, description edits, labels, assignees, reviews) post nothing. `/announce` stays
+text only. CI results are not posted.
+
+Every post ends with hashtags, under its text or its caption:
+
+| Post | Tags |
+|:--|:--|
+| pull request | `#pr`, what happened (`#opened`, `#reopened`, `#ready`, `#draft`, `#closed`, `#merged`), `#reservation` or `#showcase`, then `#pr_55`, `#WRK_04`, `#by_<login>`, `#bot_<slug>` when known |
+| daily digest | `#digest` |
+| advisory | `#security #rce #CVE_2026_1234` |
+| `/announce` | `#announce` |
 
 ## How a card is sent
 

@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "rce-watch",
+  // Not "rce-watch": a deploy replaces whatever Worker already has the name in your account.
+  "name": "rce-watch-reference",
   "main": "src/index.ts",
   "compatibility_date": "2025-05-18",
   "observability": { "enabled": true },

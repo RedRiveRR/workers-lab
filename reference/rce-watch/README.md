@@ -20,8 +20,10 @@
 
 ## Kurulum
 
+Worker adı `rce-watch-reference`: deploy, hesabınızda aynı adlı bir Worker varsa onun üzerine yazar.
+
 ```bash
-cd rce-watch
+cd reference/rce-watch
 npm install
 ```
 
@@ -29,7 +31,7 @@ npm install
    ```bash
    npx wrangler kv namespace create STATE
    ```
-   Çıkan `id` değerini `wrangler.jsonc` içindeki `REPLACE_WITH_YOUR_KV_NAMESPACE_ID` alanına yazın.
+   Çıkan `id` değerini `wrangler.jsonc` içindeki `REPLACE_WITH_KV_ID` alanına yazın.
 
 2. **Gizli anahtarları (secrets) tanımlayın:**
    ```bash

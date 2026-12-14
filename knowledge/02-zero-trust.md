@@ -18,6 +18,6 @@ With **Cloudflare Tunnel (`cloudflared`)**, an origin service makes an outbound 
 
 ## Identity in `workers-lab`
 
-- **Cloudflare Access (`accessEmail`):** verifies the signed `Cf-Access-Jwt-Assertion` JWT against `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Returns `404` when Access is not configured.
+- **Cloudflare Access (`accessEmail`):** verifies the signed `Cf-Access-Jwt-Assertion` JWT against `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Returns `404` when Access is not configured. Every Access application has its own audience tag, so a second application needs its own setting: the hub's `/admin` checks `ACCESS_ADMIN_AUD`, not `ACCESS_AUD`.
 - **Admin routes (`requireAdmin`):** require `Authorization: Bearer <ADMIN_TOKEN>` checked with `safeEqual` and rate-limited (10 attempts/min/IP → `429`).
 - **Never trust unverified identity headers:** a Worker exposed directly to the internet must never trust `x-*-identity` headers unless a verified gateway strips and re-signs them.

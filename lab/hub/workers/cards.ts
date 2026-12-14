@@ -4,7 +4,7 @@
  * A card that comes after the text (a late or held workflow) replaces it.
  */
 import { json, type Env } from '@workers-lab/engine';
-import { cut, fitHtml, redactStudentNumbers, stripMentions, type PullRequestPayload, type ShowcaseMedia } from './showcase';
+import { cut, redactStudentNumbers, stripMentions, tagged, type PullRequestPayload, type ShowcaseMedia } from './showcase';
 
 export interface GroupPost {
   chatId: number;
@@ -13,6 +13,8 @@ export interface GroupPost {
   /** used under an image, where Telegram allows 1,024 characters; `text` when absent */
   caption?: string;
   fallbackText?: string;
+  /** hashtags put under the text or caption when it is sent */
+  tags?: string;
   media?: ShowcaseMedia[];
   linkPreview?: boolean;
   silent?: boolean;
@@ -32,9 +34,12 @@ export interface CardEnv extends Env {
   GITHUB_REPO?: string;
 }
 
-/** Pull request actions the workflow runs for. Keep in step with `.github/workflows/cards-trigger.yml`. */
+/**
+ * Pull request actions the group hears about. Pushes and description edits are left out: they repeat for every commit,
+ * and review bots edit descriptions. Keep in step with `.github/workflows/cards-trigger.yml`.
+ */
 export const CARD_ACTIONS = new Set([
-  'opened', 'reopened', 'synchronize', 'closed', 'edited', 'ready_for_review', 'converted_to_draft',
+  'opened', 'reopened', 'closed', 'ready_for_review', 'converted_to_draft',
 ]);
 
 const AUDIENCE = 'workers-lab-hub';
@@ -220,7 +225,7 @@ async function upload(env: CardEnv, method: string, form: FormData): Promise<voi
 }
 
 async function sendWithCard(env: CardEnv, post: GroupPost, png: ArrayBuffer): Promise<void> {
-  const caption = fitHtml(post.caption ?? post.text, 1024);
+  const caption = tagged(post.caption ?? post.text, post.tags, 1024);
   const form = () => {
     const f = new FormData();
     f.append('chat_id', String(post.chatId));

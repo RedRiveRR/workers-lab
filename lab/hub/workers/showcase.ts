@@ -28,6 +28,8 @@ export interface ShowcasePost {
   /** fits under an image (1,024 characters), with or without pull request media */
   caption: string;
   fallbackText: string;
+  /** added under the text when it is sent; room for them is left in `text`, `caption` and `fallbackText` */
+  tags: string;
   media: ShowcaseMedia[];
   hasProofPreview: boolean;
 }
@@ -196,6 +198,45 @@ export function fitHtml(html: string, limit: number): string {
   return escapeHtml(plain.slice(0, limit - 1).replace(/[\ud800-\udbff]$/, '').trimEnd() + '…');
 }
 
+/**
+ * A line of hashtags to search and filter the group by. Telegram ends a tag at anything but letters, digits and `_`
+ * and does not link a number alone, so the rest becomes `_` and such values are left out.
+ */
+export function hashtags(...values: (string | undefined)[]): string {
+  return values
+    // a student number is not tagged, also where `_` or letters touch it
+    .map((v) => v ?? '')
+    .filter((v) => !/(?<!\d)\d{8,12}(?!\d)/.test(v))
+    .map((v) => v.replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, ''))
+    .filter((v) => /[A-Za-z]/.test(v))
+    .map((v) => `#${v}`)
+    .join(' ');
+}
+
+/** `html` cut to `limit` with `tags` under it: the text gives way, never the tags. */
+export function tagged(html: string, tags: string | undefined, limit: number): string {
+  return tags ? `${fitHtml(html, limit - tags.length - 2)}\n\n${tags}` : fitHtml(html, limit);
+}
+
+/** `#pr`, what happened, what kind, then the number, task, author and bot, for the ones that are known. */
+export function prTags(pr: PullRequestPayload, action: string): string {
+  const state = pr.merged ? 'merged'
+    : action === 'ready_for_review' ? 'ready'
+    : action === 'converted_to_draft' ? 'draft'
+    : action;
+  const kind = /^reserve:/i.test(pr.title ?? '') ? 'reservation' : pr.merged ? 'showcase' : undefined;
+  const { taskId, botName } = extractTaskAndBot(pr, pr.body ?? '');
+  return hashtags(
+    'pr',
+    state,
+    kind,
+    pr.number ? `pr_${pr.number}` : undefined,
+    taskId,
+    pr.user?.login ? `by_${pr.user.login}` : undefined,
+    botName ? `bot_${botName}` : undefined,
+  );
+}
+
 export function extractSummary(body: string): string {
   const code: string[] = [];
   const withoutComments = body
@@ -339,14 +380,17 @@ export function buildShowcasePost(pr: PullRequestPayload): ShowcasePost {
   const { taskId, botName } = extractTaskAndBot(pr, body);
   const proofUrl = proofUrls[0];
 
-  const fallbackText = renderPost(pr, summary, proofUrl, taskId, botName, MAX_MESSAGE);
-  const caption = renderPost(pr, summary, proofUrl, taskId, botName, MAX_CAPTION);
+  const tags = prTags(pr, 'closed');
+  const room = tags.length + 2;
+  const fallbackText = renderPost(pr, summary, proofUrl, taskId, botName, MAX_MESSAGE - room);
+  const caption = renderPost(pr, summary, proofUrl, taskId, botName, MAX_CAPTION - room);
   const text = media.length > 0 ? caption : fallbackText;
 
   return {
     text,
     caption,
     fallbackText,
+    tags,
     media,
     hasProofPreview: Boolean(proofUrl),
   };
