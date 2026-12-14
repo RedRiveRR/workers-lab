@@ -87,7 +87,7 @@ export async function runSnapshot(c: BotContext, fetcher: typeof fetch = fetch):
     if (!openSet.has(fp)) fresh.push(`${ICON[i.severity]} ${i.message}`);
     stmts.push(c.env.DB.prepare(
       'INSERT INTO zt_alerts (fingerprint, kind, code, severity, message, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
-      "ON CONFLICT(fingerprint) DO UPDATE SET last_seen = excluded.last_seen, message = excluded.message, state = CASE WHEN state = 'resolved' THEN 'open' ELSE state END, resolved_at = NULL",
+      "ON CONFLICT(fingerprint) DO UPDATE SET last_seen = excluded.last_seen, message = excluded.message, severity = excluded.severity, state = CASE WHEN state = 'resolved' THEN 'open' ELSE state END, resolved_at = NULL",
     ).bind(fp, 'issue', i.code, i.severity, i.message, now, now));
   }
   const resolved = [...openSet].filter((fp) => !current.has(fp));

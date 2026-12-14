@@ -321,3 +321,13 @@ test('review #51/5: an expression the bot cannot analyse is reported but does no
   assert.deepEqual(issues.map((i) => [i.code, i.severity]), [['UNPARSABLE', 'info']]);
   assert.equal(postureScore(p, issues), 100);
 });
+
+test('an existing alert takes the current severity (e.g. UNPARSABLE moved from low to info)', async () => {
+  const h = harness();
+  const withAny = { ...API_GOOD, rules: [{ id: 'dni', name: 'Do Not Inspect', action: 'off', enabled: true, precedence: 1, filters: ['http'], traffic: 'any(http.x[*] in {1})' }] };
+  await runSnapshot(h.botCore as never, cfFetch(withAny));
+  // simulate a row stored before UNPARSABLE became 'info'
+  await h.env.DB.prepare("UPDATE zt_alerts SET severity = 'low'").run();
+  await runSnapshot(h.botCore as never, cfFetch(withAny));
+  assert.deepEqual(h.rows("SELECT severity FROM zt_alerts WHERE code = 'UNPARSABLE'"), [{ severity: 'info' }]);
+});
