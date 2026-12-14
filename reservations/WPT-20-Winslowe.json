@@ -1,0 +1,10 @@
+{
+  "id": "WPT-20",
+  "name": "Muhammet Eren Çapan",
+  "github": "Winslowe",
+  "course": "MYO062",
+  "slug": "retest-ledger",
+  "note": "Retest Ledger — scope-gated pentest remediation verifier, passive regression watcher & SHA-256 attestation hub. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/64",
+  "status": "reserved",
+  "date": "2026-12-13"
+}

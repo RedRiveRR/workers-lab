@@ -22,12 +22,13 @@ const PRIVACY_HTML = `<!doctype html>
   <ul>
     <li>Your Telegram user ID and preferred locale (<code>tr</code>/<code>en</code>) when you interact with the bot.</li>
     <li>Optional GitHub username link if you connect it for progress tracking.</li>
+    <li>If you connect your Cloudflare account in the Mini App: its account ID and your API token, encrypted, used only to show you your own usage.</li>
     <li>If you sign in from a browser: a session (stored as a hash), and for email PIN sign-in the confirmed email address.</li>
     <li>For chats subscribed to security alerts: the chat ID and the chosen CVSS threshold.</li>
   </ul>
   <h2>What is never stored</h2>
   <ul>
-    <li>Bot tokens, passwords, student numbers, or private message histories.</li>
+    <li>Bot tokens (from BotFather), passwords, student numbers, or private message histories.</li>
   </ul>
   <h2>Deleting your data</h2>
   <p>Send <code>/forget</code> to <code>@qworkersbot</code> at any time to permanently erase your stored profile and preferences.</p>

@@ -1,0 +1,10 @@
+{
+  "id": "WRK-10",
+  "name": "İlknur Bağcı",
+  "github": "ilknurbagci",
+  "course": "BGT207",
+  "slug": "artifact-integrity-vault",
+  "note": "BGT207 WRK-10: Trusted SHA-256 digest vault and short-lived HMAC-signed expiring download links backed by R2, D1 and KV.",
+  "status": "reserved",
+  "date": "2026-12-13"
+}

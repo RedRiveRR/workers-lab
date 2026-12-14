@@ -4,6 +4,7 @@ import {
   defineModule,
   escapeHtml,
   guarded,
+  isGlobalAdmin,
   json,
   ownerOnly,
   safeEqual,
@@ -13,7 +14,7 @@ import {
   type Env,
   type TaskContext,
 } from '@workers-lab/engine';
-import { expireReservations, fetchPrCiStatus, itemsOf, loadCatalog, loadContributors, loadTask, TASKS, type CatalogItem } from './catalog';
+import { expireReservations, fetchPrCiStatus, itemsOf, loadBots, loadCatalog, loadContributors, loadTask, TASKS, type CatalogItem } from './catalog';
 import {
   CARD_ACTIONS,
   cardDate,
@@ -29,7 +30,7 @@ import {
 } from './cards';
 import { deleteOwnCfAccount, getOwnCfUsage, saveOwnCfAccount, type CfAccountEnv } from './cf-accounts';
 import { pollForHub } from './rce';
-import { buildShowcasePost, cut, fitHtml, isDependencyBot, renderMarkdown, type PullRequestPayload } from './showcase';
+import { buildShowcasePost, cut, hashtags, isDependencyBot, prTags, renderMarkdown, tagged, type PullRequestPayload } from './showcase';
 
 export interface HubEnv extends Env {
   GITHUB_WEBHOOK_SECRET?: string;
@@ -94,6 +95,7 @@ export async function runHubCron(c: BotContext, hour: number): Promise<void> {
       chatId: Number(env.HUB_GROUP_ID),
       threadId: topicIdFor(env, 'announcements'),
       text: `<b>workers-lab daily digest</b>\nFree tasks: ${open} · taken: ${taken}`,
+      tags: hashtags('digest'),
     },
   }, 3600);
 }
@@ -122,14 +124,39 @@ function parseHandle(raw: string, usage: string): string {
 
 const STALE_NOTE = '\n\n⚠️ Reservation data is not available right now; try again in a few minutes.';
 
+/** The catalog plus what the Mini App's cards show: each task's goal and, once finished, its bot. */
 const hubCatalogEndpoint = defineEndpoint('hubCatalog', async (_input: Record<string, unknown>, c: EndpointContext) => {
-  return { ok: true, ...(await loadCatalog(c.env as HubEnv)) };
+  const env = c.env as HubEnv;
+  const [{ live, items }, bots] = await Promise.all([loadCatalog(env), loadBots(env)]);
+  return {
+    ok: true,
+    live,
+    items: items.map((item) => {
+      const bot = bots?.find((b) => b.id === item.id);
+      return {
+        ...item,
+        goal: TASKS.find((t) => t.id === item.id)?.goal,
+        ...(bot ? { bot: { name: bot.name, summary: bot.summary, github: bot.author.github, features: bot.features } } : {}),
+      };
+    }),
+  };
 });
+
+/** The engine answers a thrown error with a bare 500, so a form's mistake is returned as an answer instead. */
+async function explained<T>(work: () => Promise<T>): Promise<T | { ok: false; message: string }> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof UserError) return { ok: false, message: e.userMessage };
+    throw e;
+  }
+}
 
 const hubMyProgressEndpoint = defineEndpoint('hubMyProgress', async (_input: Record<string, unknown>, c: EndpointContext) => {
   const github = await watchedHandle(c.env.DB, c.user.id);
   const { live, items } = await loadCatalog(c.env as HubEnv);
-  return { ok: true, userId: c.user.id, github, live, items: github ? itemsOf(items, github) : [] };
+  // `admin` only decides whether the app shows the Admin tab; what that tab leads to checks for itself
+  return { ok: true, userId: c.user.id, admin: isGlobalAdmin(c as unknown as Parameters<typeof isGlobalAdmin>[0], c.user.id), github, live, items: github ? itemsOf(items, github) : [] };
 });
 
 const hubTaskEndpoint = defineEndpoint('hubTask', async (input: Record<string, unknown>, c: EndpointContext) => {
@@ -146,8 +173,8 @@ async function sendPost(input: GroupPost, c: TaskContext): Promise<number[]> {
   const ids = (sent: unknown) => [sent].flat().map((m) => (m as { message_id?: number } | undefined)?.message_id).filter((id): id is number => typeof id === 'number');
   const { chatId, threadId, media, linkPreview, silent } = input;
   if (!chatId || !input.text) return [];
-  const text = fitHtml(input.text, media?.length ? 1024 : 4096);
-  const fallbackText = input.fallbackText && fitHtml(input.fallbackText, 4096);
+  const text = tagged(input.text, input.tags, media?.length ? 1024 : 4096);
+  const fallbackText = input.fallbackText && tagged(input.fallbackText, input.tags, 4096);
   // where and how every variant below is delivered
   const thread = {
     ...(threadId ? { message_thread_id: threadId } : {}),
@@ -313,6 +340,7 @@ export const hubModule = defineModule({
           chatId: Number(env.HUB_GROUP_ID),
           threadId,
           text: escapeHtml(text),
+          tags: hashtags('announce'),
         },
         enqueuedAt: Date.now(),
       });
@@ -328,11 +356,11 @@ export const hubModule = defineModule({
     saveCfAccount: defineEndpoint('saveCfAccount', async (input: unknown, c: EndpointContext) => {
       const body = (input ?? {}) as { accountId?: string; token?: string };
       const env = c.env as CfAccountEnv;
-      return saveOwnCfAccount(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id, String(body.accountId ?? ''), String(body.token ?? ''));
+      return explained(() => saveOwnCfAccount(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id, String(body.accountId ?? ''), String(body.token ?? '')));
     }),
     getCfAccountUsage: defineEndpoint('getCfAccountUsage', async (_input: unknown, c: EndpointContext) => {
       const env = c.env as CfAccountEnv;
-      return getOwnCfUsage(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id);
+      return explained(() => getOwnCfUsage(env.DB, env.CF_TOKEN_KEY ?? '', c.user.id));
     }),
     deleteCfAccount: defineEndpoint('deleteCfAccount', async (_input: unknown, c: EndpointContext) => {
       return deleteOwnCfAccount(c.env.DB, c.user.id);
@@ -378,7 +406,7 @@ export const hubModule = defineModule({
           const pr = payload.pull_request as PullRequestPayload | undefined;
           const action = typeof payload.action === 'string' ? payload.action : '';
           // merged pull requests are posted once, to the showcase; bot accounts post nothing
-          if (event === 'pull_request' && pr && !isDependencyBot(pr.user) && (!pr.merged || action === 'closed')) {
+          if (event === 'pull_request' && pr && CARD_ACTIONS.has(action) && !isDependencyBot(pr.user) && (!pr.merged || action === 'closed')) {
             const post: GroupPost = {
               chatId: Number(hubEnv.HUB_GROUP_ID),
               threadId: topicIdFor(hubEnv, pr.merged ? 'showcase' : 'prs'),
@@ -391,6 +419,7 @@ export const hubModule = defineModule({
                 text: showcase.text,
                 caption: showcase.caption,
                 fallbackText: showcase.fallbackText,
+                tags: showcase.tags,
                 media: showcase.media,
                 linkPreview: showcase.hasProofPreview,
               });
@@ -398,13 +427,10 @@ export const hubModule = defineModule({
               const num = typeof pr.number === 'number' ? ` #${pr.number}` : '';
               const title = renderMarkdown(cut(pr.title ?? '(untitled)', 300));
               post.text = `<b>PR ${escapeHtml(action)}${num}</b>: ${title}\nby <code>${escapeHtml(pr.user?.login ?? 'unknown')}</code>`;
+              post.tags = prTags(pr, action);
             }
-            if (CARD_ACTIONS.has(action)) {
-              const key = `pr:${pr.number ?? 0}:${action}:${pr.updated_at ?? delivery}`;
-              await queuePost(hubEnv as CardEnv, { key, ...prCard(pr, action, new Date()), post }, 240);
-            } else {
-              await hubEnv.TASKS.send({ name: 'sendTopicAlert', input: post, enqueuedAt: Date.now() });
-            }
+            const key = `pr:${pr.number ?? 0}:${action}:${pr.updated_at ?? delivery}`;
+            await queuePost(hubEnv as CardEnv, { key, ...prCard(pr, action, new Date()), post }, 240);
           }
         }
 
@@ -434,8 +460,8 @@ export const hubModule = defineModule({
   },
 
   privacy: {
-    tr: 'Hub botu yalnızca isteğe bağlı GitHub kullanıcı eşlemenizi saklar; /forget ile silinir.',
-    en: 'The hub bot stores only your optional GitHub handle link; deleted by /forget.',
+    tr: 'Hub botu yalnızca isteğe bağlı GitHub kullanıcı eşlemenizi ve Mini App’te bağlarsanız Cloudflare hesap kimliğinizle şifrelenmiş API token’ınızı saklar; /forget ile silinir.',
+    en: 'The hub bot stores only your optional GitHub handle link and, if you connect it in the Mini App, your Cloudflare account ID and encrypted API token; deleted by /forget.',
   },
 
   async forget(db, userId) {

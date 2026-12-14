@@ -10,9 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # before setup and install, so a refused package is never installed
+      - run: node scripts/check-workspaces.mjs
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # a student bot adds a workspace the lockfile cannot list (students may not edit it), so npm ci would refuse
+      - run: npm install --no-audit --no-fund
       - run: npm run check

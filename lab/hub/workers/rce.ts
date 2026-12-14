@@ -6,6 +6,7 @@ import { defineModule, type BotContext, type TaskContext } from '@workers-lab/en
 import rceWatch, { pollSources } from '../../../bots/rce-watch/workers/module';
 import type { Advisory } from '../../../bots/rce-watch/workers/feeds';
 import { alertProps, queuePost, type CardEnv } from './cards';
+import { hashtags } from './showcase';
 
 /** The first poll only records what already exists, so the topic is not flooded with old advisories. */
 export async function pollForHub(c: BotContext): Promise<void> {
@@ -31,6 +32,7 @@ export const hubRceWatch = defineModule({
           chatId: Number(env.HUB_GROUP_ID),
           threadId: Number(env.HUB_TOPIC_SECURITY) || undefined,
           text: `<b>${item.id.replace(/[^A-Za-z0-9-]/g, '')}</b> (CISA KEV)\nhttps://nvd.nist.gov/vuln/detail/${encodeURIComponent(item.id)}`,
+          tags: hashtags('security', 'rce', item.id),
         },
       }, 3600);
     },

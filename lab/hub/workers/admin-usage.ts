@@ -2,6 +2,8 @@ import { escapeHtml, HttpError, json, verifyAccess, type AccessIdentity, type En
 import { collectUsage, worst, type UsageReport } from '../../../scripts/lib/cf-usage.mjs';
 
 export interface AdminUsageEnv extends Env {
+  /** The Access application on /admin. Not ACCESS_AUD, which is the PIN sign-in application. */
+  ACCESS_ADMIN_AUD?: string;
   CF_ACCOUNT_ID?: string;
   CF_API_TOKEN?: string;
 }
@@ -14,11 +16,12 @@ export interface AdminUsageDeps {
 
 /** Verifies Cloudflare Access JWT for `/admin` routes; fails closed when Access is unconfigured. */
 export async function requireAccessUser(req: Request, env: AdminUsageEnv, deps: AdminUsageDeps = {}): Promise<AccessIdentity> {
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
+  // no fallback to ACCESS_AUD: its application lets students in
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_ADMIN_AUD) {
     throw new HttpError(404, 'Cloudflare Access is not configured');
   }
   const verify = deps.verify ?? verifyAccess;
-  const id = await verify(req, { teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD });
+  const id = await verify(req, { teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_ADMIN_AUD });
   if (!id.email) throw new HttpError(401, 'Identity required');
   return id;
 }

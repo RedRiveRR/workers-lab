@@ -11,7 +11,7 @@ test('admin usage: fails closed (404) when Cloudflare Access is unconfigured', a
 
 test('admin usage: rejects missing Access JWT (401) when Access is configured', async () => {
   const { core } = fakeCore();
-  const env = { ...core.env, ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud-123' } as AdminUsageEnv;
+  const env = { ...core.env, ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com', ACCESS_ADMIN_AUD: 'aud-123' } as AdminUsageEnv;
   const res = await handleAdminUsage(new Request('https://workers.qrofessor.com/admin/usage'), env);
   assert.equal(res.status, 401);
 });
@@ -21,7 +21,7 @@ test('admin usage: renders HTML and JSON with ok/warn/critical/unknown levels fo
   const env = {
     ...core.env,
     ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com',
-    ACCESS_AUD: 'aud-123',
+    ACCESS_ADMIN_AUD: 'aud-123',
     CF_ACCOUNT_ID: 'acct-1',
     CF_API_TOKEN: 'cf-token-test',
   } as AdminUsageEnv;
@@ -75,7 +75,7 @@ test('admin usage: renders HTML and JSON with ok/warn/critical/unknown levels fo
 
 test('admin usage: returns unknown when CF_ACCOUNT_ID/CF_API_TOKEN are unset', async () => {
   const { core } = fakeCore();
-  const env = { ...core.env, ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud-123' } as AdminUsageEnv;
+  const env = { ...core.env, ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com', ACCESS_ADMIN_AUD: 'aud-123' } as AdminUsageEnv;
   const res = await handleAdminUsage(new Request('https://workers.qrofessor.com/admin/usage'), env, {
     verify: async () => ({ sub: 'u1', email: 'instructor@example.edu', country: null }),
   });
@@ -83,4 +83,11 @@ test('admin usage: returns unknown when CF_ACCOUNT_ID/CF_API_TOKEN are unset', a
   const body = (await res.json()) as { configured: boolean; level: string };
   assert.equal(body.configured, false);
   assert.equal(body.level, 'unknown');
+});
+
+test('admin usage: the PIN sign-in application does not open the admin report', async () => {
+  const { core } = fakeCore();
+  const env = { ...core.env, ACCESS_TEAM_DOMAIN: 'example.cloudflareaccess.com', ACCESS_AUD: 'pin-aud' } as AdminUsageEnv;
+  const res = await handleAdminUsage(new Request('https://workers.qrofessor.com/admin'), env);
+  assert.equal(res.status, 404);
 });

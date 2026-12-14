@@ -1,0 +1,10 @@
+{
+  "id": "WRK-04",
+  "name": "Fatma Yeliz Apaydın",
+  "github": "fatmayelizapaydin",
+  "course": "BGT207",
+  "slug": "uptime-incident-sentinel",
+  "note": "BGT207 WRK-04: Allow-listed HTTP health checks, D1 incident lifecycle and on-call rotation alerts on Workers and tgcloud.",
+  "status": "reserved",
+  "date": "2026-12-12"
+}

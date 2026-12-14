@@ -22,7 +22,8 @@ Top-level directories separate the immutable engines from student bots, referenc
 - `workers-engine/` — bot-agnostic Cloudflare Workers engine (students do not edit).
 - `workers-engine-tgcloud/` — shared Telegram Serverless library and test fakes.
 - `bots/<slug>/` — student submissions (`workers/` + `tgcloud/` + `bot.json` + `README.md`).
-- `reference/` — sanitized reference Workers such as `rce-watch` and `gateway`.
+- `reference/` — sanitized reference Workers such as `rce-watch` and `gateway`. The `rce-watch` copy deploys as
+  `rce-watch-reference`, so it cannot replace another Worker named `rce-watch`.
 - `lab/` — instructor-owned lab hub (`workers.qrofessor.com`).
 - `reservations/`, `tasks/`, `schema/`, `scripts/`, `knowledge/` — task claims, catalog, schemas, checks and guides.
 
