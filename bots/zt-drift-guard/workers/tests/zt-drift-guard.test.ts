@@ -4,7 +4,7 @@ import { basics, createBot, handleCallbackQuery, handleMessage, useBot, type Env
 import { fakeCallback, fakeCore, fakeMessage } from '../../../../workers-engine/tests/fixtures/telegram';
 import ztDriftGuard, { mergePartial, runSnapshot } from '../module';
 import { evaluate, parse } from '../expr';
-import { auditPosture, decide, diffPosture, normalizePosture, parseCandidate, simulate, type GwRule, type Posture } from '../policy';
+import { auditPosture, decide, diffPosture, normalizePosture, parseCandidate, postureScore, simulate, type GwRule, type Posture } from '../policy';
 import { takeSnapshot } from '../cf';
 import { sqliteD1 } from './sqlite-d1';
 
@@ -252,4 +252,72 @@ test('buttons: explain, remind in an hour, acknowledge; /simulate uses the lates
   await ztDriftGuard.forget!(h.env.DB, ADMIN);
   assert.equal(h.rows('SELECT * FROM zt_simulations').length, 0);
   assert.deepEqual(h.rows('SELECT acked_by FROM zt_alerts WHERE id = ?', id), [{ acked_by: null }]);
+});
+
+// ── Review of #51: the cases the instructor reproduced ───────────────────────────────────────────────────────
+
+const apiRule = (o: Record<string, unknown>) => ({ id: 'r1', name: 'R1', action: 'block', enabled: true, precedence: 10, filters: ['dns'], traffic: 'dns.fqdn == "a.example"', ...o });
+
+test('review #51/1: device posture, rule settings, schedule and Access policy contents are drift', () => {
+  const base = normalizePosture({
+    rules: [apiRule({ rule_settings: { override_ips: ['1.1.1.1'] }, device_posture: '', schedule: { mon: '08:00-17:00' } })],
+    apps: [{ id: 'app1', name: 'Wiki', domain: 'wiki.example', policies: [{ decision: 'allow', include: [{ email_domain: { domain: 'corp.example' } }] }] }],
+  });
+  const changed = normalizePosture({
+    rules: [apiRule({ rule_settings: { override_ips: ['6.6.6.6'] }, device_posture: 'any(device_posture.checks.passed[*] in {"x"})', schedule: { mon: '00:00-23:59' } })],
+    apps: [{ id: 'app1', name: 'Wiki', domain: 'wiki.example', policies: [{ decision: 'allow', include: [{ everyone: {} }] }] }],
+  });
+  const fields = Object.fromEntries(diffPosture(base, changed).map((c) => [c.kind, c.fields.sort()]));
+  assert.deepEqual(fields.rule, ['devicePosture', 'schedule', 'settings']);
+  assert.deepEqual(fields.app, ['policiesHash'], 'same policy count, different contents');
+  // timestamps alone are not a change
+  const touched = normalizePosture({ rules: [apiRule({ rule_settings: { override_ips: ['1.1.1.1'], updated_at: 'x' }, schedule: { mon: '08:00-17:00' } })], apps: base.apps.map(() => ({ id: 'app1', name: 'Wiki', domain: 'wiki.example', policies: [{ decision: 'allow', include: [{ email_domain: { domain: 'corp.example' } }], updated_at: 'y' }] })) });
+  assert.deepEqual(diffPosture(base, touched), []);
+});
+
+test('review #51/1: a snapshot from before these fields were tracked does not report every rule as changed', () => {
+  const old = posture([rule({ id: 'r1' })]);
+  for (const r of old.rules) { delete r.devicePosture; delete r.settings; delete r.schedule; }
+  const now = normalizePosture({ rules: [apiRule({ name: 'r1', traffic: '', filters: ['dns'], precedence: 1000 })] });
+  assert.deepEqual(diffPosture(old, now).filter((c) => c.kind === 'rule'), []);
+});
+
+test('review #51/2: a block limited by device posture is not a catch-all', () => {
+  const p = posture([
+    rule({ id: 'unmanaged', precedence: 10, devicePosture: 'any(device_posture.checks.failed[*] in {"disk"})' }),
+    rule({ id: 'allow-office', precedence: 20, action: 'allow', traffic: 'dns.fqdn == "intranet.example"' }),
+  ]);
+  assert.deepEqual(codes(p).filter((c) => !c.startsWith('UNPARSABLE')), []);
+});
+
+test('review #51/3: HTTP order of enforcement — Do Not Inspect runs before Allow/Block', () => {
+  const p = posture([
+    rule({ id: 'block-all', precedence: 10, filters: ['http'] }),
+    rule({ id: 'dni', name: 'Do Not Inspect bank', precedence: 20, filters: ['http'], action: 'off', traffic: 'http.request.host == "bank.example"' }),
+  ]);
+  assert.deepEqual(codes(p), [], 'Do Not Inspect is evaluated first, so it is not dead');
+  assert.deepEqual(decide(p.rules, 'http', { 'http.request.host': 'bank.example' }), { rule: 'Do Not Inspect bank', action: 'off' });
+  // the same order on DNS rules goes by precedence: there the late rule is dead
+  const dns = posture([rule({ id: 'block-all', precedence: 10 }), rule({ id: 'late', precedence: 20, action: 'allow', traffic: 'dns.fqdn == "x.example"' })]);
+  assert.deepEqual(codes(dns), ['DENY_ALL_ABOVE_ALLOW:late']);
+});
+
+test('review #51/4: the audit stays far inside the CPU budget for 200 rules', () => {
+  const rules = Array.from({ length: 200 }, (_, i) => rule({
+    id: `r${i}`, precedence: i * 10, action: i % 3 ? 'block' : 'allow', filters: [['dns', 'http', 'l4'][i % 3]!],
+    traffic: `dns.fqdn == "h${i}.example.com" and not net.dst.port in {22 3389}`,
+  }));
+  const p = posture(rules);
+  auditPosture(p);
+  const times: number[] = [];
+  for (let k = 0; k < 5; k++) { const t = performance.now(); auditPosture(p); times.push(performance.now() - t); }
+  times.sort((a, b) => a - b);
+  assert.ok(times[2]! < 10, `median ${times[2]!.toFixed(2)} ms for 200 rules`);
+});
+
+test('review #51/5: an expression the bot cannot analyse is reported but does not lower the score', () => {
+  const p = posture([rule({ id: 'dni', action: 'off', filters: ['http'], traffic: 'any(http.request.uri.content_category[*] in {1})' })]);
+  const issues = auditPosture(p);
+  assert.deepEqual(issues.map((i) => [i.code, i.severity]), [['UNPARSABLE', 'info']]);
+  assert.equal(postureScore(p, issues), 100);
 });

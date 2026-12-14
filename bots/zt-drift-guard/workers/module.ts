@@ -20,7 +20,7 @@ const REMIND_AFTER_SEC = 3600;
 interface SnapshotRow { id: number; taken_at: number; hash: string; body: string; score: number; changes: number; partial: string }
 interface AlertRow { id: number; fingerprint: string; kind: 'issue' | 'change'; code: string; severity: string; message: string; state: string }
 
-const ICON: Record<string, string> = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜', change: '🔁' };
+const ICON: Record<string, string> = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜', info: 'ℹ️', change: '🔁' };
 const masked = (id: string | undefined) => (id ? `${id.slice(0, 4)}…${id.slice(-4)}` : '—');
 
 export async function latestSnapshot(db: D1Database): Promise<(SnapshotRow & { posture: Posture }) | null> {

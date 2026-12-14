@@ -123,3 +123,28 @@ test('audit port agrees with the Workers half on the deny-all-above-allow trap',
   const rules = parseRuleset([{ id: 'deny', action: 'block', filters: ['dns'], precedence: 1 }, { id: 'ok', action: 'allow', filters: ['dns'], traffic: 'dns.fqdn == "a.example"', precedence: 2 }]);
   assert.deepEqual(auditPosture({ rules, proxyTcp: true, tlsDecrypt: true }).map((i) => i.code), ['DENY_ALL_ABOVE_ALLOW']);
 });
+
+const { decide, postureScore } = await import('../tgcloud/lib/policy.js');
+
+test('review #51/2 (tgcloud): a block limited by device posture is not a catch-all', () => {
+  const rules = parseRuleset([
+    { id: 'unmanaged', action: 'block', filters: ['dns'], precedence: 1, device_posture: 'any(device_posture.checks.failed[*] in {"disk"})' },
+    { id: 'ok', action: 'allow', filters: ['dns'], traffic: 'dns.fqdn == "a.example"', precedence: 2 },
+  ]);
+  assert.deepEqual(auditPosture({ rules, proxyTcp: true, tlsDecrypt: true }).map((i) => i.code), []);
+});
+
+test('review #51/3 (tgcloud): HTTP Do Not Inspect runs before a block-everything rule', () => {
+  const rules = parseRuleset([
+    { id: 'block-all', action: 'block', filters: ['http'], precedence: 10 },
+    { id: 'dni', name: 'DNI bank', action: 'off', filters: ['http'], traffic: 'http.request.host == "bank.example"', precedence: 20 },
+  ]);
+  assert.deepEqual(auditPosture({ rules, proxyTcp: true, tlsDecrypt: true }), []);
+  assert.deepEqual(decide(rules, 'http', { 'http.request.host': 'bank.example' }), { rule: 'DNI bank', action: 'off' });
+});
+
+test('review #51/5 (tgcloud): an expression the bot cannot analyse does not lower the score', () => {
+  const rules = parseRuleset([{ id: 'x', action: 'off', filters: ['http'], traffic: 'any(a[*] in {1})' }]);
+  const p = { rules, proxyTcp: true, tlsDecrypt: true };
+  assert.equal(postureScore(p, auditPosture(p)), 100);
+});

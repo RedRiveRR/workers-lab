@@ -73,12 +73,12 @@ JSON array) and on proxy / TLS settings the admin declares. Both halves share th
 
 | API call (GET, `accounts/{id}/…`) | Used for |
 |---|---|
-| `gateway/rules` | name, action, enabled, precedence, filters, traffic and identity expressions |
-| `access/apps` | Access applications (name, domain, type, policy count) — for drift only |
+| `gateway/rules` | name, action, enabled, precedence, filters, traffic / identity / device-posture expressions, and digests of `rule_settings` and `schedule` (a changed DNS override IP or schedule is drift) |
+| `access/apps` | Access applications (name, domain, type) and a digest of each app's policy contents — rewriting a policy to allow everyone is drift even when the count stays the same |
 | `devices/settings` | `gateway_proxy_enabled`, `gateway_udp_proxy_enabled` |
 | `gateway/configuration` | `settings.tls_decrypt.enabled` |
 
-A path that fails is **carried over** from the previous snapshot instead of being read as "everything was
+Digests use sorted keys and ignore `created_at` / `updated_at`, so a save that changes nothing raises nothing. A path that fails is **carried over** from the previous snapshot instead of being read as "everything was
 deleted", and the alert says which part was not readable. An unchanged posture adds no row.
 
 ## Commands
@@ -109,9 +109,15 @@ A simulation input:
 
 Rules are written in Cloudflare's wirefilter language. The bot parses and evaluates a subset: `and` `or` `not`
 (and `&&` `||` `!`), parentheses, `==` `!=` `<` `<=` `>` `>=` (and `eq` `ne` …), `in {…}` with strings, numbers,
-IPs and CIDRs, `matches` / `~`, `contains`, and bare boolean fields. Functions such as `any(...)` and lists
-(`$uuid`) are **not** evaluated: the rule is reported as `UNPARSABLE` (check by hand), and a simulation that
-reaches such a rule says *cannot tell* instead of guessing. Gateway's default when no rule matches is *allow*.
+IPs and CIDRs, `matches` / `~`, `contains`, and bare boolean fields. Functions such as `any(...)` — common in
+dashboard-built rules — and lists (`$uuid`) are **not** evaluated: the rule is reported as `UNPARSABLE` with
+severity *info* (a limit of this bot, so it does **not** lower the score; check the rule by hand), and a
+simulation that reaches such a rule says *cannot tell* instead of guessing. Gateway's default when no rule
+matches is *allow*.
+
+Rules are judged in Gateway's [order of enforcement](https://developers.cloudflare.com/cloudflare-one/traffic-controls/order-of-enforcement/):
+for HTTP, Do Not Inspect first, then Isolate, then Allow / Block, each by precedence; DNS and network rules by
+precedence. A rule counts as a catch-all only when its traffic, identity **and** device posture are all empty.
 
 ## Data Stored
 
@@ -133,6 +139,7 @@ Workers; on tgcloud the only `kv` writes are an import or a settings change by a
 | False "everything deleted" alarms | A failed API path is carried over from the last snapshot and flagged as partial. |
 | Forged Telegram updates | Engine's constant-time webhook secret check; all commands, callbacks and the Mini App endpoint are admin-only (`ADMIN_CHAT_IDS` / tgcloud `admin:ids`). |
 | Malicious rule text (from the API or pasted) | Treated as data: parsed by a bounded parser (4,000 chars), regexes validated, every value HTML-escaped; the Mini App uses `textContent`, never `innerHTML`. |
+| CPU limit | Conditions are parsed and canonicalised once per rule; the pairwise check compares strings only (200 rules audit in about 2 ms locally). |
 | Quota exhaustion | One cron every 6 hours (4 API calls each); manual snapshots limited to 3/hour per admin; imports 5/hour; alerts go through the queue in one message per run. |
 | Wrong conclusions | The simulator refuses what it cannot evaluate; unreadable settings lower the score instead of being assumed on. |
 
@@ -164,7 +171,7 @@ npx tgcloud status
 
 - The audit knows the traps listed above; it is not a full wirefilter implementation. Shadowing is detected for
   catch-all rules and identical conditions, not for every logical subset.
-- Rule `schedule`, `device_posture` and `rule_settings` are not modelled; Access policies are compared by count.
+- `rule_settings`, `schedule` and Access policy contents are compared as digests: the alert says *that* they changed, not how.
 - Gateway lists (`$uuid`) are not resolved, so rules that use them are reported as not analysed.
 - The tgcloud half audits what the admin imported and declared; it reminds daily when the import is a week old.
 - Two cron triggers on Workers (`0 3 * * *` engine cleanup, `0 */6 * * *` snapshot) count toward the account's five.

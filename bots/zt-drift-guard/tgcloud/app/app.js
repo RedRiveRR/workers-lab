@@ -1,6 +1,6 @@
 const tg = window.Telegram?.WebApp;
 const $ = (id) => document.getElementById(id);
-const ICON = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜' };
+const ICON = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜', info: 'ℹ️' };
 const show = (v) => (v === true ? 'on' : v === false ? 'off' : 'unknown');
 
 function call(name, input) {

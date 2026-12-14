@@ -10,7 +10,7 @@ import { UserError } from './engine/validate.js';
 import { auditPosture, parseCandidate, parseRuleset, postureScore, simulate } from './policy.js';
 import { loadPosture, now, RULESET_KEY, saveRuleset, SETTINGS_KEY } from './store.js';
 
-const ICON = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜' };
+const ICON = { critical: '🟥', high: '🟧', medium: '🟨', low: '⬜', info: 'ℹ️' };
 
 export const EXPLAIN = {
   PROXY_OFF: 'HTTP and L4 rules only work when Gateway proxies the traffic. With "Allow Secure Web Gateway to proxy traffic" off they silently never match. Fix: enable the proxy under Settings → Network → Firewall.',

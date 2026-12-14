@@ -8,7 +8,7 @@ export const SETTINGS_KEY = 'zt:settings'; // { proxyTcp, tlsDecrypt, updatedBy,
 export const now = () => Math.floor(Date.now() / 1000);
 
 const toRow = (r) => ({ ...r, enabled: r.enabled ? 1 : 0, filters: JSON.stringify(r.filters) });
-const fromRow = (r) => ({ ...r, enabled: r.enabled === 1, filters: JSON.parse(r.filters) });
+const fromRow = (r) => ({ ...r, enabled: r.enabled === 1, filters: JSON.parse(r.filters), devicePosture: r.devicePosture ?? '' });
 
 export async function loadPosture() {
   const list = (await db.select().from(rules).all()).map(fromRow).sort((a, b) => a.precedence - b.precedence || a.id.localeCompare(b.id));

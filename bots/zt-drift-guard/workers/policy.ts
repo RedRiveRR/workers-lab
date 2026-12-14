@@ -10,6 +10,12 @@ export interface GwRule {
   filters: string[];
   traffic: string;
   identity: string;
+  /** device posture expression: a condition like traffic and identity */
+  devicePosture?: string;
+  /** digest of rule_settings (overrides, block page, egress, …): compared, not shown */
+  settings?: string;
+  /** digest of the rule's schedule */
+  schedule?: string;
 }
 
 export interface AccessApp {
@@ -18,6 +24,8 @@ export interface AccessApp {
   domain: string;
   type: string;
   policies: number;
+  /** digest of the policies' contents: rewriting a policy to "allow everyone" changes it */
+  policiesHash?: string;
 }
 
 /** A Zero Trust posture snapshot. `null` settings mean "could not be read" — never assumed on. */
@@ -29,7 +37,7 @@ export interface Posture {
   tlsDecrypt: boolean | null;
 }
 
-export type Severity = 'critical' | 'high' | 'medium' | 'low';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 export interface Issue {
   code: 'PROXY_OFF' | 'TLS_OFF_PATH_RULE' | 'DENY_ALL_ABOVE_ALLOW' | 'SHADOWED' | 'DUPLICATE' | 'BROAD_ALLOW' | 'UNPARSABLE';
   severity: Severity;
@@ -54,6 +62,33 @@ const NEEDS_TLS = /^http\.(request\.(uri|path|method|headers|body|arguments)|upl
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v : '').slice(0, max);
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
 
+/** Timestamps change on every save without changing behaviour: they are left out of digests. */
+const VOLATILE = new Set(['created_at', 'updated_at', 'deleted_at', 'version']);
+
+/** JSON with sorted keys and no volatile fields, so equal settings always spell the same. */
+export function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v as object).filter((k) => !VOLATILE.has(k)).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+/** Two 32-bit FNV-1a passes over the stable JSON: a cheap, synchronous change detector (not a security hash). */
+export function digest(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  const s = stableJson(v);
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+
 export function normalizeRule(r: Record<string, unknown>): GwRule {
   return {
     id: str(r.id, 64),
@@ -64,6 +99,9 @@ export function normalizeRule(r: Record<string, unknown>): GwRule {
     filters: Array.isArray(r.filters) ? r.filters.map((f) => String(f).toLowerCase()).slice(0, 5).sort() : [],
     traffic: str(r.traffic, 4000),
     identity: str(r.identity, 2000),
+    devicePosture: str(r.device_posture, 2000),
+    settings: digest(r.rule_settings),
+    schedule: digest(r.schedule),
   };
 }
 
@@ -83,6 +121,7 @@ export function normalizePosture(raw: {
       domain: str(a.domain, 253),
       type: str(a.type, 32),
       policies: Array.isArray(a.policies) ? a.policies.length : 0,
+      policiesHash: digest(Array.isArray(a.policies) ? a.policies : []),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   const d = (raw.devices ?? {}) as Record<string, unknown>;
@@ -96,8 +135,14 @@ export function normalizePosture(raw: {
   };
 }
 
+/**
+ * Fields that differ. A field missing on one side is a snapshot from before the bot tracked it, not a change in
+ * Cloudflare, so only fields both snapshots carry are compared.
+ */
 function diffFields<T extends object>(a: T, b: T): string[] {
-  return (Object.keys(a) as (keyof T)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(String);
+  return (Object.keys(a) as (keyof T)[])
+    .filter((k) => a[k] !== undefined && b[k] !== undefined && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+    .map(String);
 }
 
 /** What changed between two snapshots, in a stable order. */
@@ -123,9 +168,29 @@ export function diffPosture(prev: Posture, next: Posture): Change[] {
   return out;
 }
 
-const catchAll = (r: GwRule) => parse(r.traffic).ok && canonical(r.traffic) === '' && canonical(r.identity) === '';
+/** No condition at all: traffic, identity and device posture are all empty. A string check, no parsing. */
+const catchAll = (r: GwRule) => !r.traffic.trim() && !r.identity.trim() && !(r.devicePosture ?? '').trim();
 
-/** The course's traps, found in a snapshot. Every rule is judged against the enabled rules above it. */
+/**
+ * Gateway's HTTP order of enforcement: Do Not Inspect (and Do Inspect) first, then Isolate, then Allow / Block,
+ * each by precedence. DNS and network rules go by precedence alone.
+ * https://developers.cloudflare.com/cloudflare-one/traffic-controls/order-of-enforcement/
+ */
+export function phase(r: GwRule, filter: string): number {
+  if (filter !== 'http') return 0;
+  if (r.action === 'off' || r.action === 'on') return 0;
+  if (r.action === 'isolate' || r.action === 'noisolate') return 1;
+  return 2;
+}
+
+/** Enabled rules of one filter in the order Gateway evaluates them. */
+export function evaluationOrder(rules: readonly GwRule[], filter: string): GwRule[] {
+  return rules
+    .filter((r) => r.enabled && r.filters.includes(filter))
+    .sort((a, b) => phase(a, filter) - phase(b, filter) || a.precedence - b.precedence || a.id.localeCompare(b.id));
+}
+
+/** The course's traps, found in a snapshot. Every rule is judged against the rules Gateway evaluates before it. */
 export function auditPosture(p: Posture): Issue[] {
   const issues: Issue[] = [];
   const enabled = p.rules.filter((r) => r.enabled);
@@ -133,7 +198,8 @@ export function auditPosture(p: Posture): Issue[] {
   for (const r of enabled) {
     const parsed = parse(r.traffic);
     if (!parsed.ok) {
-      issues.push({ code: 'UNPARSABLE', severity: 'low', ruleId: r.id, message: `"${r.name}": expression not analysed (${parsed.reason}); checked by hand only.` });
+      // a limit of this bot, not of the account: reported, but it does not lower the score
+      issues.push({ code: 'UNPARSABLE', severity: 'info', ruleId: r.id, message: `"${r.name}": expression not analysed (${parsed.reason}); checked by hand only.` });
     }
     if (p.proxyTcp === false && r.filters.some((f) => f === 'http' || f === 'l4')) {
       issues.push({ code: 'PROXY_OFF', severity: 'critical', ruleId: r.id, message: `"${r.name}" is an ${r.filters.join('/')} rule, but "Allow Secure Web Gateway to proxy traffic" is off: it never matches.` });
@@ -146,26 +212,35 @@ export function auditPosture(p: Posture): Issue[] {
     }
   }
 
-  for (const [i, r] of enabled.entries()) {
-    for (const above of enabled.slice(0, i)) {
-      if (!TERMINAL.has(above.action) || !above.filters.some((f) => r.filters.includes(f))) continue;
-      if (catchAll(above)) {
-        const killsAllow = !ALLOWING.has(above.action) && ALLOWING.has(r.action);
-        issues.push(killsAllow
-          ? { code: 'DENY_ALL_ABOVE_ALLOW', severity: 'high', ruleId: r.id, message: `"${r.name}" (${r.action}) sits below the catch-all "${above.name}" (${above.action}): your own allow rule is dead. Move the allow rule up.` }
-          : { code: 'SHADOWED', severity: 'medium', ruleId: r.id, message: `"${r.name}" never matches: the catch-all "${above.name}" (${above.action}) above it decides first.` });
-        break;
-      }
-      if (canonical(above.traffic) === canonical(r.traffic) && canonical(above.identity) === canonical(r.identity)) {
-        issues.push({ code: 'DUPLICATE', severity: 'low', ruleId: r.id, message: `"${r.name}" has the same condition as "${above.name}" above it and never decides anything.` });
-        break;
+  // conditions are canonicalised once per rule: the pairwise loop below only compares strings
+  const key = new Map(enabled.map((r) => [r, `${canonical(r.traffic)}\u0000${canonical(r.identity)}\u0000${canonical(r.devicePosture)}`]));
+  const judged = new Set<string>();
+  for (const filter of [...new Set(enabled.flatMap((r) => r.filters))].sort()) {
+    const ordered = evaluationOrder(enabled, filter);
+    for (const [i, r] of ordered.entries()) {
+      if (judged.has(r.id)) continue; // a rule on several filters is reported once
+      for (const before of ordered.slice(0, i)) {
+        if (!TERMINAL.has(before.action)) continue;
+        if (catchAll(before)) {
+          const killsAllow = !ALLOWING.has(before.action) && ALLOWING.has(r.action);
+          issues.push(killsAllow
+            ? { code: 'DENY_ALL_ABOVE_ALLOW', severity: 'high', ruleId: r.id, message: `"${r.name}" (${r.action}) is evaluated after the catch-all "${before.name}" (${before.action}): your own allow rule is dead. Move the allow rule up.` }
+            : { code: 'SHADOWED', severity: 'medium', ruleId: r.id, message: `"${r.name}" never matches: the catch-all "${before.name}" (${before.action}) is evaluated first.` });
+          judged.add(r.id);
+          break;
+        }
+        if (key.get(before) === key.get(r)) {
+          issues.push({ code: 'DUPLICATE', severity: 'low', ruleId: r.id, message: `"${r.name}" has the same condition as "${before.name}", which is evaluated first, and never decides anything.` });
+          judged.add(r.id);
+          break;
+        }
       }
     }
   }
   return issues;
 }
 
-const WEIGHT: Record<Severity, number> = { critical: 40, high: 20, medium: 10, low: 3 };
+const WEIGHT: Record<Severity, number> = { critical: 40, high: 20, medium: 10, low: 3, info: 0 };
 
 /** 100 = nothing found. Unreadable settings cost points too: unknown is not "fine". */
 export function postureScore(p: Posture, issues: Issue[]): number {
@@ -184,17 +259,17 @@ export interface Decision {
   undecidedAt?: string;
 }
 
-/** First enabled rule for this filter whose traffic and identity are true decides; Gateway's default is allow. */
+/**
+ * The first rule, in Gateway's order of enforcement, whose traffic, identity and device posture are all true
+ * decides; Gateway's default is allow. A condition it cannot evaluate stops it: "cannot tell", never a guess.
+ */
 export function decide(rules: GwRule[], filter: string, facts: Facts): Decision {
-  for (const r of rules) {
-    if (!r.enabled || !r.filters.includes(filter)) continue;
-    const t = parse(r.traffic);
-    const id = parse(r.identity);
-    if (!t.ok || !id.ok) return { rule: null, action: 'unknown', undecidedAt: r.name };
-    const a = evaluate(t.node, facts);
-    const b = evaluate(id.node, facts);
-    if (a === false || b === false) continue;
-    if (a === undefined || b === undefined) return { rule: null, action: 'unknown', undecidedAt: r.name };
+  for (const r of evaluationOrder(rules, filter)) {
+    const parts = [parse(r.traffic), parse(r.identity), parse(r.devicePosture)];
+    if (parts.some((p) => !p.ok)) return { rule: null, action: 'unknown', undecidedAt: r.name };
+    const values = parts.map((p) => (p.ok ? evaluate(p.node, facts) : undefined));
+    if (values.some((v) => v === false)) continue;
+    if (values.some((v) => v === undefined)) return { rule: null, action: 'unknown', undecidedAt: r.name };
     if (TERMINAL.has(r.action)) return { rule: r.name, action: r.action };
   }
   return { rule: null, action: 'allow (default)' };
@@ -227,6 +302,8 @@ export function parseCandidate(raw: unknown): { rule: GwRule; sample?: Facts & {
   if (!t.ok) return `"traffic" cannot be analysed: ${t.reason}.`;
   const id = parse(rule.identity);
   if (!id.ok) return `"identity" cannot be analysed: ${id.reason}.`;
+  const dp = parse(rule.devicePosture);
+  if (!dp.ok) return `"device_posture" cannot be analysed: ${dp.reason}.`;
   if (o.precedence === undefined) rule.precedence = Number.NaN; // place it last
   let sample: (Facts & { filter?: string }) | undefined;
   if (o.sample !== undefined) {
@@ -246,9 +323,13 @@ export function simulate(p: Posture, input: SimulationInput): SimulationResult {
   const merged = [...p.rules, rule].sort((a, b) => a.precedence - b.precedence || (a.id === 'candidate' ? 1 : -1));
   const withCandidate = { ...p, rules: merged };
 
-  const warnings = auditPosture(withCandidate).filter((i) => i.ruleId === 'candidate');
-  const wouldShadow = auditPosture(withCandidate)
-    .filter((i) => i.ruleId !== 'candidate' && ['SHADOWED', 'DENY_ALL_ABOVE_ALLOW'].includes(i.code) && i.message.includes(`"${rule.name}"`))
+  const DEAD = new Set(['SHADOWED', 'DENY_ALL_ABOVE_ALLOW', 'DUPLICATE']);
+  const deadBefore = new Set(auditPosture(p).filter((i) => DEAD.has(i.code)).map((i) => i.ruleId));
+  const after = auditPosture(withCandidate);
+  const warnings = after.filter((i) => i.ruleId === 'candidate');
+  // rules that only became dead because of the candidate
+  const wouldShadow = after
+    .filter((i) => i.ruleId !== 'candidate' && DEAD.has(i.code) && !deadBefore.has(i.ruleId))
     .map((i) => p.rules.find((r) => r.id === i.ruleId)?.name ?? i.ruleId);
 
   const result: SimulationResult = { placedAt: rule.precedence, warnings, wouldShadow };

@@ -10,6 +10,7 @@ export const rules = table('zt_rules', {
   filters: text('filters').notNull(), // JSON array
   traffic: text('traffic').notNull(),
   identity: text('identity').notNull(),
+  devicePosture: text('device_posture'), // a condition like traffic and identity
 });
 
 // What an admin simulated: the verdict summary only, never the candidate expression.
