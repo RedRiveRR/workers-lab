@@ -5,6 +5,7 @@
   "course": "BGT207",
   "slug": "zt-drift-guard",
   "note": "Zero Trust Drift Guard — Cloudflare Zero Trust posture diffing & rule simulator. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/30",
-  "status": "reserved",
-  "date": "2026-12-12"
+  "status": "pr-open",
+  "date": "2026-12-12",
+  "pr": "https://github.com/keyvanarasteh/workers-lab/pull/51"
 }
