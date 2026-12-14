@@ -5,6 +5,7 @@
   "course": "MYO062",
   "slug": "scope-sentinel",
   "note": "Scope Sentinel — scope-drift-aware pentest engagement co-pilot. Vision issue: https://github.com/keyvanarasteh/workers-lab/issues/29",
-  "status": "reserved",
-  "date": "2026-12-12"
+  "status": "pr-open",
+  "date": "2026-12-12",
+  "pr": "https://github.com/keyvanarasteh/workers-lab/pull/50"
 }
