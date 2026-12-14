@@ -61,7 +61,7 @@ export function newToken(): string {
 export const TOKEN_RE = /^[0-9a-f]{32}$/;
 
 /** Every table of this bot that hangs off an engagement, in delete order. */
-const CHILD_TABLES = ['ss_scope', 'ss_tokens', 'ss_hits', 'ss_drift', 'ss_findings', 'ss_audit'] as const;
+const CHILD_TABLES = ['ss_scope', 'ss_tokens', 'ss_hits', 'ss_drift', 'ss_ct_roots', 'ss_findings', 'ss_audit'] as const;
 
 export function deleteEngagementStatements(db: D1Database, engagementId: number): D1PreparedStatement[] {
   return [

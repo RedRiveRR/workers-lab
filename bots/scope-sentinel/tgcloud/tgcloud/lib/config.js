@@ -1,6 +1,6 @@
 import { db } from 'sdk';
 import { asc, desc, eq } from 'sdk/db';
-import { audit, drift, engagements, findings, scope } from '../schema.js';
+import { audit, ctBaselines, drift, engagements, findings, scope } from '../schema.js';
 import { isAdmin, requireAdmin } from './engine/admin.js';
 import { createBot } from './engine/bot.js';
 import { escapeHtml } from './engine/format.js';
@@ -37,7 +37,7 @@ export async function record(engagementId, actor, action, target, outcome) {
 }
 
 export async function deleteEngagement(id) {
-  for (const t of [scope, drift, findings, audit]) await db.delete(t).where(eq(t.engagementId, id)).run();
+  for (const t of [scope, drift, ctBaselines, findings, audit]) await db.delete(t).where(eq(t.engagementId, id)).run();
   await db.delete(engagements).where(eq(engagements.id, id)).run();
 }
 

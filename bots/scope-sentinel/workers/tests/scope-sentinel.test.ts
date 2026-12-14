@@ -6,7 +6,7 @@ import {
 import { fakeCallback, fakeCore, fakeMessage } from '../../../../workers-engine/tests/fixtures/telegram';
 import scopeSentinel, { ctSweep, ingest, oobHit, parseFindingArgs } from '../module';
 import { ctRoots, isInScope, parseScopeEntry, registrableDomain, type ScopeEntry } from '../scope';
-import { parseCtNames } from '../ct';
+import { MAX_CT_BYTES, parseCtNames, readCapped } from '../ct';
 import { sign, verifySignature } from '../ingest';
 import { sqliteD1 } from './sqlite-d1';
 
@@ -286,4 +286,64 @@ test('forget: deletes every engagement the user opened and everything under it',
   for (const t of ['ss_engagements', 'ss_scope', 'ss_tokens', 'ss_hits', 'ss_findings', 'ss_drift', 'ss_audit']) {
     assert.equal(h.rows(`SELECT * FROM ${t}`).length, 0, `${t} is empty after /forget`);
   }
+});
+
+// ── Review of #50: the cases the instructor reproduced ───────────────────────────────────────────────────────
+
+test('review #50/1: a baseline that finds nothing out of scope still counts; the first real drift alerts', async () => {
+  const h = harness();
+  await h.say('/engage Acme');
+  await h.say('/scope_add 1 example.com');
+  const c = { ...h.botCore } as unknown as TaskContext;
+  await ctSweep({ engagementId: 1, root: 'example.com' }, c, ctFetch(['example.com']));
+  assert.equal(h.rows('SELECT * FROM ss_drift').length, 0);
+  await ctSweep({ engagementId: 1, root: 'example.com' }, c, ctFetch(['example.com', 'new.example.com']));
+  assert.deepEqual(h.rows('SELECT name, state FROM ss_drift'), [{ name: 'new.example.com', state: 'new' }]);
+  assert.match(String((h.queued.find((q) => q.name === 'alert')?.input as { text: string }).text), /new\.example\.com/);
+});
+
+test('review #50/2: a large baseline is stored in full, so an unchanged domain raises nothing later', async () => {
+  const h = harness();
+  await h.say('/engage Acme');
+  await h.say('/scope_add 1 www.example.com');
+  const names = Array.from({ length: 150 }, (_, i) => `h${i}.example.com`);
+  const c = { ...h.botCore } as unknown as TaskContext;
+  await ctSweep({ engagementId: 1, root: 'example.com' }, c, ctFetch(names));
+  assert.equal(h.rows("SELECT * FROM ss_drift WHERE state = 'known'").length, 150);
+  await ctSweep({ engagementId: 1, root: 'example.com' }, c, ctFetch(names));
+  assert.equal(h.queued.filter((q) => q.name === 'alert').length, 0, 'no false "new" names');
+});
+
+test('review #50/3: an oversized crt.sh answer is refused without reading it to the end', async () => {
+  const declared = new Response('[]', { headers: { 'content-length': String(MAX_CT_BYTES + 1) } });
+  assert.equal(await readCapped(declared, MAX_CT_BYTES), null);
+  let pulled = 0;
+  const chunk = new Uint8Array(64 * 1024);
+  const endless = new ReadableStream({ pull(ctl) { pulled++; ctl.enqueue(chunk); } });
+  assert.equal(await readCapped(new Response(endless), MAX_CT_BYTES), null);
+  assert.ok(pulled <= MAX_CT_BYTES / chunk.byteLength + 2, 'download stopped at the cap');
+  assert.equal(await readCapped(new Response('[{"a":1}]'), MAX_CT_BYTES), '[{"a":1}]');
+});
+
+test('review #50/4: a canary URL cannot flood the admins; every hit is still recorded', async () => {
+  const h = harness();
+  const token = await withToken(h);
+  for (let i = 0; i < 7; i++) assert.equal((await hit(h, token, '?from=www.example.com')).status, 204);
+  assert.equal(h.rows('SELECT * FROM ss_hits').length, 7);
+  assert.equal(h.queued.filter((q) => q.name === 'alert').length, 5);
+});
+
+test('review #50/5: a signed report is accepted once; a replay inside the window is refused', async () => {
+  const h = harness();
+  await h.say('/engage Lab');
+  await h.say('/scope_add 1 192.168.56.0/24');
+  const body = JSON.stringify({ engagement: 1, vm: 'kali-01', event: 'finding', target: '192.168.56.10', summary: 'Outdated OpenSSH', severity: 'medium' });
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = await sign(SECRET, ts, body);
+  const send = () => ingest(new Request('https://w.example/m/scope-sentinel/ingest', {
+    method: 'POST', body, headers: { 'x-ss-timestamp': ts, 'x-ss-signature': sig },
+  }), h.env, h.ctx);
+  assert.equal((await send()).status, 202);
+  assert.equal((await send()).status, 409);
+  assert.equal(h.rows('SELECT * FROM ss_findings').length, 1);
 });

@@ -19,8 +19,15 @@ const NAME = 'scope-sentinel';
 const ACTION_LIMIT = 20;
 /** Root domains swept per cron run, to stay inside one invocation's subrequest budget. */
 const MAX_ROOTS_PER_RUN = 20;
-/** New drift names alerted per root and sweep; the rest stay listed in /drift. */
-const MAX_NEW_PER_SWEEP = 100;
+/** Drift names shown in one alert; every one of them is stored and listed by /drift. */
+const MAX_ALERT_NAMES = 15;
+/** Rows per multi-row INSERT: 4 values each, within D1's 100 bound parameters per statement. */
+const DRIFT_ROWS_PER_INSERT = 25;
+/** Telegram alerts per OOB token in a window; further hits are still recorded and audited, just not alerted. */
+const OOB_ALERTS_PER_TOKEN = 5;
+const OOB_ALERT_WINDOW_SEC = 600;
+/** Accepted report signatures are remembered a little longer than the 5-minute signature window. */
+const INGEST_SEEN_RETENTION_SEC = 600;
 const HIT_RETENTION_SEC = 30 * 86_400;
 const AUDIT_RETENTION_SEC = 90 * 86_400;
 const CLOSED_RETENTION_SEC = 30 * 86_400;
@@ -303,6 +310,16 @@ export async function scheduleDriftSweep(c: BotContext): Promise<void> {
   }
 }
 
+/** Stores drift names with multi-row INSERTs: 500 names are 20 statements, well inside one invocation's budget. */
+export async function insertDrift(db: D1Database, engagementId: number, names: string[], state: 'known' | 'new', now: number): Promise<void> {
+  for (let i = 0; i < names.length; i += DRIFT_ROWS_PER_INSERT) {
+    const chunk = names.slice(i, i + DRIFT_ROWS_PER_INSERT);
+    await db.prepare(
+      `INSERT OR IGNORE INTO ss_drift (engagement_id, name, state, first_seen) VALUES ${chunk.map(() => '(?, ?, ?, ?)').join(', ')}`,
+    ).bind(...chunk.flatMap((name) => [engagementId, name, state, now])).run();
+  }
+}
+
 export async function ctSweep(input: unknown, c: TaskContext, fetcher: typeof fetch = fetch): Promise<void> {
   const { engagementId, root } = (input ?? {}) as { engagementId?: number; root?: string };
   if (!engagementId || !root) return;
@@ -316,26 +333,26 @@ export async function ctSweep(input: unknown, c: TaskContext, fetcher: typeof fe
     await audit(c.env.DB, { engagementId, actor: 'cron', action: 'ct_sweep', target: root, outcome: `rejected:${result.reason}` });
     return;
   }
+  // first sweep of a root is a baseline: what already existed at kickoff is recorded, not alerted. The marker is
+  // its own row, so a baseline that found nothing out of scope still counts as done.
+  const now = nowSec();
+  const marked = await c.env.DB.prepare(
+    'INSERT OR IGNORE INTO ss_ct_roots (engagement_id, root, baseline_at) VALUES (?, ?, ?)',
+  ).bind(engagementId, root, now).run();
+  const baseline = (marked.meta.changes ?? 0) > 0;
   const { results: seen } = await c.env.DB.prepare(
     "SELECT name FROM ss_drift WHERE engagement_id = ? AND (name = ? OR name LIKE ?)",
   ).bind(engagementId, root, `%.${root}`).all<{ name: string }>();
-  // first sweep of a root is a baseline: what already existed at kickoff is recorded, not alerted
-  const baseline = seen.length === 0;
   const known = new Set(seen.map((r) => r.name));
-  const fresh = result.names.filter((n) => !known.has(n) && !isInScope(n, scope)).slice(0, MAX_NEW_PER_SWEEP);
-  await audit(c.env.DB, { engagementId, actor: 'cron', action: 'ct_sweep', target: root, outcome: `ok:${result.names.length}/${fresh.length}` });
+  // every unseen name is stored (the parser already caps a root at MAX_NAMES); only the alert is shortened
+  const fresh = result.names.filter((n) => !known.has(n) && !isInScope(n, scope));
+  await audit(c.env.DB, { engagementId, actor: 'cron', action: 'ct_sweep', target: root, outcome: `ok:${result.names.length}/${fresh.length}${baseline ? ':baseline' : ''}` });
   if (!fresh.length) return;
 
-  const now = nowSec();
-  const state = baseline ? 'known' : 'new';
-  for (let i = 0; i < fresh.length; i += 50) {
-    await c.env.DB.batch(fresh.slice(i, i + 50).map((name) =>
-      c.env.DB.prepare('INSERT OR IGNORE INTO ss_drift (engagement_id, name, state, first_seen) VALUES (?, ?, ?, ?)')
-        .bind(engagementId, name, state, now),
-    ));
-  }
+  await insertDrift(c.env.DB, engagementId, fresh, baseline ? 'known' : 'new', now);
   if (baseline) return;
-  const shown = fresh.slice(0, 15).map((n) => `• <code>${escapeHtml(n)}</code>`).join('\n');
+  const shown = fresh.slice(0, MAX_ALERT_NAMES).map((n) => `• <code>${escapeHtml(n)}</code>`).join('\n') +
+    (fresh.length > MAX_ALERT_NAMES ? `\n… and ${fresh.length - MAX_ALERT_NAMES} more` : '');
   await c.enqueue('alert', {
     text: `⚠️ <b>Scope drift</b> — #${engagementId} ${escapeHtml(e.label)}\n` +
       `${fresh.length} new name(s) under <code>${escapeHtml(root)}</code> are <b>not</b> in scope:\n${shown}\n\n` +
@@ -382,6 +399,11 @@ export async function oobHit(req: Request, env: Env, ctx: ExecutionContext, para
   ).bind(token, e.id, srcHash, req.method, planted, inScope ? 1 : 0, ua, nowSec()).run();
   await audit(env.DB, { engagementId: e.id, actor: 'oob', action: 'oob_hit', target: planted, outcome: inScope ? 'ok' : 'rejected:out-of-scope-origin' });
 
+  // whoever holds a canary URL could otherwise flood the admins: a few alerts per token and window, the rest only
+  // recorded (and visible in /hits)
+  if (!(await rateLimit(env.DB, `ss:oobalert:${token}`, OOB_ALERTS_PER_TOKEN, OOB_ALERT_WINDOW_SEC))) {
+    return new Response(null, { status: 204 });
+  }
   const c = contextFor(env, ctx);
   await c.enqueue('alert', {
     text: `${inScope ? '📡' : '⚠️'} <b>OOB callback</b> — #${e.id} ${escapeHtml(e.label)} / <b>${escapeHtml(t.label)}</b>\n` +
@@ -397,7 +419,11 @@ export async function ingest(req: Request, env: Env, ctx: ExecutionContext): Pro
     const body = await req.text();
     if (body.length > MAX_BODY) throw new HttpError(413, 'Body too large');
     const secret = envOf<SsEnv>({ env }).INGEST_SECRET;
-    await verifySignature(secret, req.headers.get('x-ss-timestamp'), req.headers.get('x-ss-signature'), body, nowSec());
+    const signature = req.headers.get('x-ss-signature');
+    await verifySignature(secret, req.headers.get('x-ss-timestamp'), signature, body, nowSec());
+    // a valid signature is accepted once: a captured request replayed inside the 5-minute window is refused
+    const fresh = await env.DB.prepare('INSERT OR IGNORE INTO ss_ingest_seen (signature, at) VALUES (?, ?)').bind(signature, nowSec()).run();
+    if (!(fresh.meta.changes ?? 0)) throw new HttpError(409, 'Replayed report');
     let data: unknown;
     try {
       data = JSON.parse(body);
@@ -535,6 +561,7 @@ export default defineModule({
     const now = nowSec();
     const h = await c.env.DB.prepare('DELETE FROM ss_hits WHERE at < ?').bind(now - HIT_RETENTION_SEC).run();
     const a = await c.env.DB.prepare('DELETE FROM ss_audit WHERE at < ?').bind(now - AUDIT_RETENTION_SEC).run();
+    await c.env.DB.prepare('DELETE FROM ss_ingest_seen WHERE at < ?').bind(now - INGEST_SEEN_RETENTION_SEC).run();
     const { results } = await c.env.DB.prepare("SELECT id FROM ss_engagements WHERE status = 'closed' AND closed_at < ?")
       .bind(now - CLOSED_RETENTION_SEC).all<{ id: number }>();
     for (const e of results) await c.env.DB.batch(deleteEngagementStatements(c.env.DB, e.id));

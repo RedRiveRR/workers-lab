@@ -6,8 +6,36 @@ import { targetHost } from './scope';
  * Nothing here sends a single packet to the target itself.
  */
 export const CT_SOURCE = 'https://crt.sh/';
-/** A large crt.sh answer costs CPU to parse; a root that big is skipped and reported instead. */
-export const MAX_CT_BYTES = 2_000_000;
+/**
+ * A large crt.sh answer costs CPU to parse, and the free plan allows 10 ms per invocation: a root whose answer is
+ * bigger is skipped and reported. The body is read in chunks and the download stops as soon as it passes the cap.
+ */
+export const MAX_CT_BYTES = 512 * 1024;
+
+/** The body as text, or null once it would pass `max` bytes (the rest is never downloaded). */
+export async function readCapped(res: Response, max: number): Promise<string | null> {
+  const declared = Number(res.headers.get('content-length') ?? '0');
+  if (declared > max) {
+    await res.body?.cancel();
+    return null;
+  }
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
 export const MAX_NAMES = 500;
 
 export function ctUrl(root: string): string {
@@ -49,8 +77,8 @@ export async function fetchCtNames(root: string, fetcher: typeof fetch = fetch):
     return { ok: false, reason: 'fetch failed' };
   }
   if (!res.ok) return { ok: false, reason: `crt.sh answered ${res.status}` };
-  const text = await res.text();
-  if (text.length > MAX_CT_BYTES) return { ok: false, reason: 'answer too large' };
+  const text = await readCapped(res, MAX_CT_BYTES);
+  if (text === null) return { ok: false, reason: 'answer too large' };
   try {
     return { ok: true, names: parseCtNames(JSON.parse(text), root) };
   } catch {

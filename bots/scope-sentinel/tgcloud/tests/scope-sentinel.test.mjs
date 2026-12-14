@@ -133,3 +133,26 @@ test('cleanup deletes closed engagements after 30 days', async () => {
   assert.equal((await rows(schema.engagements)).length, 0);
   assert.equal((await rows(schema.scope)).length, 0);
 });
+
+test('review #50/1 (tgcloud): an empty baseline still counts, so the first real drift alerts', async () => {
+  await engagement('example.com');
+  let names = ['example.com'];
+  onFetch(() => names.map((n) => ({ name_value: n })));
+  await driftSweep();
+  assert.equal((await rows(schema.drift)).length, 0);
+  names = ['example.com', 'new.example.com'];
+  await driftSweep();
+  assert.deepEqual((await rows(schema.drift)).map((d) => [d.name, d.state]), [['new.example.com', 'new']]);
+  assert.match(last(), /new\.example\.com/);
+});
+
+test('review #50/2 (tgcloud): a large baseline is stored in full, no false "new" names later', async () => {
+  await engagement('www.example.com');
+  const names = Array.from({ length: 150 }, (_, i) => `h${i}.example.com`);
+  onFetch(() => names.map((n) => ({ name_value: n })));
+  await driftSweep();
+  assert.equal((await rows(schema.drift)).length, 150);
+  const before = sent().length;
+  await driftSweep();
+  assert.equal(sent().length, before);
+});

@@ -22,7 +22,7 @@ nothing. On top of the gate it gives a small team the tools an engagement needs:
 | `/check` | "May I touch this?" — answered from the allow-list, and the question itself is audited. |
 | OOB canaries (Workers) | Per-engagement random callback URLs for authorized blind SSRF/XSS lab testing; each hit is attributed to the host the payload was planted on and flagged if that host is out of scope. |
 | os-lab bridge (Workers) | The tester's own lab VMs post HMAC-signed, passive run summaries and findings; reports about out-of-scope targets are refused. |
-| **Scope drift** | Twice a day, public Certificate Transparency logs are read for the root domains in scope. The first sweep is a baseline; any later name that is *not* in scope is raised as drift **before** anyone touches it, with Ack / Add-to-scope / Ignore buttons. |
+| **Scope drift** | Twice a day, public Certificate Transparency logs are read for the root domains in scope. The first sweep of each root is a baseline (stored in full, and marked done even when it finds nothing); any later name that is *not* in scope is raised as drift **before** anyone touches it, with Ack / Add-to-scope / Ignore buttons. |
 | Findings & report | Findings can only be recorded against in-scope targets; `/report` produces a sanitized plain-text report. |
 | Mini App | A dashboard of engagements, scope, finding counts by severity and open drift (admins only). |
 
@@ -158,11 +158,11 @@ cursor, once per run.
 |---|---|
 | Testing a host that was never authorized | One `isInScope()` gate on `/check`, `/finding`, OOB attribution, VM ingest and the drift sweep; empty scope = nothing; tests prove each path. |
 | Scope creep from newly issued certificates | CT drift sweep raises unauthorized names before they are touched; adding one to scope is an explicit, audited admin action. |
-| Forged webhook / VM report | Engine verifies Telegram's secret token; ingest needs a fresh HMAC (constant-time compare, 5-minute window). |
-| OOB endpoint used to enumerate tokens | 128-bit random tokens; every refusal is the same bare 404; per-source D1 rate limit (30/min). |
+| Forged or replayed webhook / VM report | Engine verifies Telegram's secret token; ingest needs a fresh HMAC (constant-time compare, 5-minute window), and each accepted signature is remembered so a captured request cannot be replayed (409). |
+| OOB endpoint used to enumerate tokens or flood alerts | 128-bit random tokens; every refusal is the same bare 404; per-source D1 rate limit (30/min); at most 5 Telegram alerts per token per 10 minutes — later hits are still recorded and listed by `/hits`. |
 | Confidential findings leaking | Admin-only commands, callbacks and Mini App endpoint; alerts only to admins' private chats; hashed IPs. |
 | Abuse / runaway actions | Per-user rate limit on target actions (20/min); per-VM limit on ingest (60/min); every target action is audited (who, what, target, when) — including rejections. |
-| Malicious CT data | Feed text is parsed as untrusted data, validated as hostnames, capped (500 names; 2 MB answers on Workers) and HTML-escaped. |
+| Malicious or huge CT data | Feed text is parsed as untrusted data, validated as hostnames, capped (500 names) and HTML-escaped. On Workers the answer is read in chunks and the download stops at 512 KB, so parsing stays within the free CPU budget. |
 | Secrets in the repository | Only `.dev.vars.example` placeholders are committed; `npm run scan-secrets` runs in CI. |
 
 ## Run & Deploy
@@ -189,7 +189,7 @@ npx tgcloud status
 
 ## Limits
 
-- CT coverage is only as good as `crt.sh`; a root whose answer is over 2 MB is skipped and audited. Workers
+- CT coverage is only as good as `crt.sh`; on Workers a root whose answer is over 512 KB is skipped and audited. Workers
   sweeps at most 20 roots per run, tgcloud 5 per run (rotating).
 - The registrable-domain guess uses a short list of two-level suffixes (`com.tr`, `co.uk`, …), not the full
   Public Suffix List.

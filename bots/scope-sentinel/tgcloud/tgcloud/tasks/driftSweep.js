@@ -1,6 +1,6 @@
 import { db, fetch, kv } from 'sdk';
 import { eq } from 'sdk/db';
-import { drift, engagements } from '../schema.js';
+import { ctBaselines, drift, engagements } from '../schema.js';
 import { ADMIN_KEY, normalizeIds } from '../lib/engine/admin.js';
 import { send } from '../lib/engine/bot.js';
 import { escapeHtml } from '../lib/engine/format.js';
@@ -9,7 +9,8 @@ import { ctRoots, ctUrl, isInScope, parseCtNames } from '../lib/scope.js';
 
 /** Roots swept per run; a cursor in kv rotates through the rest on the next runs (one kv write per run). */
 export const ROOTS_PER_RUN = 5;
-const MAX_NEW = 100;
+/** Names shown in one alert; every unseen name is stored and listed by /drift. */
+const MAX_ALERT_NAMES = 15;
 const CURSOR_KEY = 'ss:ct:cursor';
 
 /**
@@ -45,10 +46,14 @@ export async function sweepRoot({ e, s, root }) {
   } catch {
     return record(e.id, 'cron', 'ct_sweep', root, 'rejected:answer not JSON');
   }
+  // the baseline marker is its own row: a first sweep that found nothing out of scope still counts as done
+  const rootKey = `${e.id}|${root}`;
+  const baseline = !(await db.select().from(ctBaselines).where(eq(ctBaselines.key, rootKey)).get());
+  if (baseline) await db.insert(ctBaselines).values({ key: rootKey, engagementId: e.id, baselineAt: now() }).run();
   const seen = new Set((await db.select().from(drift).where(eq(drift.engagementId, e.id)).all())
     .filter((d) => d.name === root || d.name.endsWith(`.${root}`)).map((d) => d.name));
-  const baseline = seen.size === 0;
-  const fresh = names.filter((n) => !seen.has(n) && !isInScope(n, s)).slice(0, MAX_NEW);
+  // every unseen name is stored (the parser caps a root at 500); only the alert is shortened
+  const fresh = names.filter((n) => !seen.has(n) && !isInScope(n, s));
   await record(e.id, 'cron', 'ct_sweep', root, `ok:${names.length}/${fresh.length}`);
   if (!fresh.length) return;
 
@@ -58,7 +63,8 @@ export async function sweepRoot({ e, s, root }) {
   if (baseline) return;
 
   const text = `⚠️ <b>Scope drift</b> — ${e.id} ${escapeHtml(e.label)}\n${fresh.length} new name(s) under <code>${escapeHtml(root)}</code> are <b>not</b> in scope:\n` +
-    `${fresh.slice(0, 15).map((n) => `• <code>${escapeHtml(n)}</code>`).join('\n')}\n\nReview each with /drift ${e.id} before anyone touches them.`;
+    `${fresh.slice(0, MAX_ALERT_NAMES).map((n) => `• <code>${escapeHtml(n)}</code>`).join('\n')}` +
+    `${fresh.length > MAX_ALERT_NAMES ? `\n… and ${fresh.length - MAX_ALERT_NAMES} more` : ''}\n\nReview each with /drift ${e.id} before anyone touches them.`;
   for (const admin of normalizeIds(await kv.get(ADMIN_KEY))) {
     try {
       await send(admin, text);

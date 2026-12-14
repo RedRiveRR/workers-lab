@@ -50,3 +50,10 @@ export const audit = table('ss_audit', {
   outcome: text('outcome').notNull(), // ok | rejected:<reason>
   at: integer('at').notNull(),
 });
+
+// One row per engagement and CT root once its baseline sweep ran, even if it found nothing out of scope.
+export const ctBaselines = table('ss_ct_roots', {
+  key: text('key').primaryKey(), // `${engagementId}|${root}`
+  engagementId: text('engagement_id').notNull(),
+  baselineAt: integer('baseline_at').notNull(),
+});
