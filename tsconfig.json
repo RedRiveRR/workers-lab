@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["workers-engine/src", "workers-engine/tests", "bots/*/workers", "reference/*/src", "lab/hub/workers"]
+  "include": ["workers-engine/src", "workers-engine/tests", "workers-engine-tgcloud/workers", "bots/*/workers", "reference/*/src", "lab/hub/workers"]
 }

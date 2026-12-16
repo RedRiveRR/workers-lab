@@ -30,6 +30,16 @@ for the next batch and after a flood wait. The hub twin is described in [[lab-hu
 Tests run the real modules against in-memory fakes of `sdk` and `sdk/db`; they cover only the calls used here, so
 `npx tgcloud run` against a bot is still the real test. Nothing is deployed from CI.
 
+## Workers adapter
+
+[[workers-engine-tgcloud/workers/src/runtime.ts#createTgcloudWorker]] runs an unchanged project as a Cloudflare
+Worker while Serverless is not available for a bot; it is a fallback, not the platform.
+
+`scripts/tgcloud-worker.mjs` generates the entry and `wrangler.jsonc` under `.wrangler/`; Wrangler `alias` maps
+`sdk` and `sdk/db` to the adapter. `db` compiles to D1 SQL, `kv` and `cache` are D1 tables, tasks run on Queues
+at most once, schedules are cron triggers, endpoints verify init data with the engine, and the Mini App gets a
+`Telegram.WebApp.Serverless.call` shim. Guide: `knowledge/12-tgcloud-on-workers.md`.
+
 ## Credentials
 
 `npx tgcloud login` stores the CLI access token in `.tgcloud/`, which is git-ignored.

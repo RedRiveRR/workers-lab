@@ -27,6 +27,7 @@
     "tasks": "node scripts/tasks.mjs",
     "new-bot": "node scripts/new-bot.mjs",
     "sync-tgcloud": "node scripts/sync-tgcloud.mjs",
+    "tgcloud-worker": "node scripts/tgcloud-worker.mjs",
     "check": "npm run typecheck && npm test && npm run validate && npm run scan-secrets"
   },
   "devDependencies": {

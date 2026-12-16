@@ -16,3 +16,4 @@ Guides covering serverless security, Zero Trust, `workers-engine`, `tgcloud`, de
 | 09 | Pentest Scope Rules (`MYO062`) | [09-pentest-scope.md](09-pentest-scope.md) |
 | 10 | Cloudflare Free Plan Limits | [10-cloudflare-free-limits.md](10-cloudflare-free-limits.md) |
 | 11 | Telegram Serverless Limits | [11-telegram-serverless-limits.md](11-telegram-serverless-limits.md) |
+| 12 | tgcloud Projects on Workers (waitlist fallback) | [12-tgcloud-on-workers.md](12-tgcloud-on-workers.md) |
