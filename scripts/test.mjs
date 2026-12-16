@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outBase = process.env.TMPDIR
-  ? join(process.env.TMPDIR, 'workers-lab-tests')
+  ? resolve(process.env.TMPDIR, 'workers-lab-tests') // absolute: esbuild and node --test run from different directories
   : join(root, '.wrangler', 'tests');
 
 function findTestDirs() {
