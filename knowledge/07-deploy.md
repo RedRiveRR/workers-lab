@@ -32,16 +32,19 @@ npx wrangler secret put ADMIN_TOKEN
 npx wrangler deploy
 ```
 
-Register the webhook and command menus:
+Register the webhook and command menus, **from the repository root** (`npm run setup` is a root script, and the
+vars-file path is relative to the root). First set `PUBLIC_URL` in the config you deploy with to the Worker URL
+and deploy: the Worker registers `PUBLIC_URL` + `/tg/webhook` with Telegram, whatever URL you call setup on.
 
 ```sh
+cd ../../..   # back to the repository root
 ADMIN_TOKEN=<your-admin-token> npm run setup -- https://<your-worker>.workers.dev
 # or read ADMIN_TOKEN from a vars file:
 npm run setup -- https://<your-worker>.workers.dev bots/<slug>/workers/.dev.vars
 ```
 
-The Worker URL is the first argument (or `PUBLIC_URL`); `ADMIN_TOKEN` comes from the environment or from the
-vars file given as the second argument.
+The Worker URL is the first argument (or `PUBLIC_URL` in the environment); it only chooses which Worker receives
+the setup call. `ADMIN_TOKEN` comes from the environment or from the vars file given as the second argument.
 
 ## 3. Deploy Telegram Serverless (`tgcloud`)
 

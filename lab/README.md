@@ -19,7 +19,7 @@ npx wrangler d1 migrations apply DB --remote --config lab/hub/workers/wrangler.j
 # HUB_TOPIC_SHOWCASE HUB_TOPIC_SECURITY (optional: GITHUB_TOKEN, read-only)
 npx wrangler secret put <NAME> --config lab/hub/workers/wrangler.jsonc
 npx wrangler deploy --config lab/hub/workers/wrangler.jsonc
-ADMIN_TOKEN=... WORKER_URL=https://workers.qrofessor.com npm run setup
+ADMIN_TOKEN=... npm run setup -- https://workers.qrofessor.com
 ```
 
 Run the setup before Cloudflare Access protects `/admin*`; afterwards it needs an Access service token.
