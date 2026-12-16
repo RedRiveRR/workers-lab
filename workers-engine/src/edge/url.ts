@@ -1,4 +1,4 @@
-import { inAnyCidr, parseIp, PRIVATE_CIDRS } from './cidr';
+import { isPrivateIp, parseIp } from './cidr';
 
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|mc_cid|mc_eid)$/i;
 
@@ -31,6 +31,6 @@ export function isPublicTarget(url: string): boolean {
     return false;
   }
   if (host === 'localhost' || /\.(localhost|local|internal|lan|home|corp)$/.test(host)) return false;
-  if (parseIp(host)) return !inAnyCidr(host, PRIVATE_CIDRS);
+  if (parseIp(host)) return !isPrivateIp(host);
   return host.includes('.');
 }

@@ -68,7 +68,33 @@ export const inAnyCidr = (ip: string, cidrs: readonly string[]) => cidrs.some((c
 export const PRIVATE_CIDRS = [
   '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
   '192.168.0.0/16', '::/128', '::1/128', 'fc00::/7', 'fe80::/10',
-  // IPv4 inside IPv6: mapped (::ffff:127.0.0.1), the deprecated compatible form (::127.0.0.1) and NAT64
-  // (64:ff9b::/96, 64:ff9b:1::/48) would otherwise carry any private IPv4 address past the list above
-  '::ffff:0:0/96', '::/96', '64:ff9b::/96', '64:ff9b:1::/48',
+  '64:ff9b:1::/48', // NAT64 for local use only: always inside a private network
 ] as const;
+
+/** `[prefix, prefix length]` of the IPv6 ranges that carry an IPv4 address, and where it sits. */
+const V4_IN_V6: readonly [string, number, (n: bigint) => bigint][] = [
+  ['::ffff:0:0', 96, (n) => n & 0xffffffffn], // IPv4-mapped: ::ffff:a.b.c.d
+  ['::', 96, (n) => n & 0xffffffffn], // IPv4-compatible (deprecated): ::a.b.c.d
+  ['64:ff9b::', 96, (n) => n & 0xffffffffn], // NAT64 well-known prefix
+  ['2002::', 16, (n) => (n >> 80n) & 0xffffffffn], // 6to4: 2002:AABB:CCDD::
+  ['2001::', 32, (n) => (n & 0xffffffffn) ^ 0xffffffffn], // Teredo: the client address, bits inverted
+];
+
+/** The IPv4 address an IPv6 literal carries (mapped, compatible, NAT64, 6to4, Teredo), else null. */
+export function embeddedIpv4(ip: string): string | null {
+  const a = parseIp(ip);
+  if (!a || a.v !== 6) return null;
+  for (const [prefix, len, extract] of V4_IN_V6) {
+    if (!inCidr(ip, `${prefix}/${len}`)) continue;
+    const n = extract(a.n);
+    return [24n, 16n, 8n, 0n].map((s) => String((n >> s) & 0xffn)).join('.');
+  }
+  return null;
+}
+
+/** In PRIVATE_CIDRS, or an IPv6 address that carries an IPv4 address in PRIVATE_CIDRS. */
+export function isPrivateIp(ip: string): boolean {
+  if (inAnyCidr(ip, PRIVATE_CIDRS)) return true;
+  const v4 = embeddedIpv4(ip);
+  return v4 !== null && inAnyCidr(v4, PRIVATE_CIDRS);
+}

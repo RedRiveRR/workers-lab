@@ -26,7 +26,9 @@ logging.
 
 Modules that fetch external URLs must call
 [[workers-engine/src/edge/url.ts#isPublicTarget]] and restrict requests to an
-explicit allow-list.
+explicit allow-list. It refuses private, loopback, link-local and CGNAT addresses, also when an IPv6
+literal carries one (IPv4-mapped, IPv4-compatible, NAT64, 6to4 and Teredo forms are unwrapped first), and
+allows the same forms when the IPv4 address inside is public.
 
 ## Privacy and secret hygiene
 
