@@ -35,8 +35,13 @@ npx wrangler deploy
 Register the webhook and command menus:
 
 ```sh
-ADMIN_TOKEN=<your-admin-token> WORKER_URL=https://<your-worker>.workers.dev npm run setup
+ADMIN_TOKEN=<your-admin-token> npm run setup -- https://<your-worker>.workers.dev
+# or read ADMIN_TOKEN from a vars file:
+npm run setup -- https://<your-worker>.workers.dev bots/<slug>/workers/.dev.vars
 ```
+
+The Worker URL is the first argument (or `PUBLIC_URL`); `ADMIN_TOKEN` comes from the environment or from the
+vars file given as the second argument.
 
 ## 3. Deploy Telegram Serverless (`tgcloud`)
 
