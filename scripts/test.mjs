@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Unit test runner across all workspaces.
- * Bundles `*.test.ts` with esbuild into `$TMPDIR/workers-lab-tests`
+ * Bundles `*.test.ts` with esbuild's JS API into `$TMPDIR/workers-lab-tests`
  * (or `.wrangler/tests` when `TMPDIR` is unset), and runs all `*.test.{ts,mjs}` via `node --test`.
  */
 import { spawnSync } from 'node:child_process';
@@ -59,24 +59,25 @@ if (tsFiles.length === 0 && mjsFiles.length === 0) {
 rmSync(outBase, { recursive: true, force: true });
 mkdirSync(outBase, { recursive: true });
 
-const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, stdio: 'inherit' }).status ?? 1;
-const esbuildBin = join(root, 'node_modules', '.bin', 'esbuild');
+// esbuild's JS API, not node_modules/.bin/esbuild: on Windows that shim is a shell script, spawnSync cannot
+// start it (ENOENT), and the run used to end with exit code 1 and no message.
+const { build } = await import('esbuild');
 
 const built = [];
 for (const file of tsFiles) {
   const rel = relative(root, file).replace(/\.ts$/, '.mjs');
   const outfile = join(outBase, rel);
   mkdirSync(dirname(outfile), { recursive: true });
-  const status = run(esbuildBin, [
-    file,
-    '--bundle',
-    '--platform=node',
-    '--format=esm',
-    `--outfile=${outfile}`,
-    '--log-level=warning',
-  ]);
-  if (status !== 0) process.exit(status);
+  try {
+    await build({ entryPoints: [file], bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'warning' });
+  } catch {
+    // esbuild has already printed the errors
+    console.error(`test: could not bundle ${relative(root, file)}`);
+    process.exit(1);
+  }
   built.push(outfile);
 }
 
-process.exit(run(process.execPath, ['--test', ...built, ...mjsFiles]));
+const result = spawnSync(process.execPath, ['--test', ...built, ...mjsFiles], { cwd: root, stdio: 'inherit' });
+if (result.error) console.error(`test: could not start node --test: ${result.error.message}`);
+process.exit(result.status ?? 1);
