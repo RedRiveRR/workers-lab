@@ -68,4 +68,7 @@ export const inAnyCidr = (ip: string, cidrs: readonly string[]) => cidrs.some((c
 export const PRIVATE_CIDRS = [
   '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
   '192.168.0.0/16', '::/128', '::1/128', 'fc00::/7', 'fe80::/10',
+  // IPv4 inside IPv6: mapped (::ffff:127.0.0.1), the deprecated compatible form (::127.0.0.1) and NAT64
+  // (64:ff9b::/96, 64:ff9b:1::/48) would otherwise carry any private IPv4 address past the list above
+  '::ffff:0:0/96', '::/96', '64:ff9b::/96', '64:ff9b:1::/48',
 ] as const;
