@@ -33,7 +33,8 @@ const RULES = [
   },
   {
     name: 'cloudflare-api-token-assignment',
-    regex: /\bCF_API_TOKEN\s*=\s*["']?[A-Za-z0-9_-]{32,}["']?/,
+    // CF_API_TOKEN (bots) and CLOUDFLARE_API_TOKEN (Wrangler's own variable), as `=` or as `:` (JSON, YAML)
+    regex: /\b(?:CF|CLOUDFLARE)_API_TOKEN["']?\s*[:=]\s*["']?[A-Za-z0-9_-]{32,}["']?/,
   },
   {
     name: 'student-number-kvkk',

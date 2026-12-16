@@ -89,6 +89,8 @@ function validateSchema(value, schema, path, errors) {
 
 const STUDENT_ID_RE = /\b2[0-9]{9}\b/;
 const HEX32_RE = /\b[a-f0-9]{32}\b/i;
+// D1 database ids are UUIDs (with dashes), so the 32-hex check alone lets a real database_id through
+const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 
 const botSchema = loadJson(join(root, 'schema', 'bot.schema.json'));
 const reservationSchema = loadJson(join(root, 'schema', 'reservation.schema.json'));
@@ -158,6 +160,9 @@ if (existsSync(botsDir)) {
           const wText = readFileSync(wranglerPath, 'utf8');
           if (HEX32_RE.test(wText)) {
             errors.push(`bots/${slug}/workers/wrangler.jsonc: contains a 32-hex Cloudflare resource ID (use REPLACE_WITH_... placeholders)`);
+          }
+          if (UUID_RE.test(wText)) {
+            errors.push(`bots/${slug}/workers/wrangler.jsonc: contains a UUID such as a D1 database_id (use REPLACE_WITH_... placeholders)`);
           }
         }
       }
