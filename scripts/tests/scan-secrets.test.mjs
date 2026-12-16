@@ -39,6 +39,8 @@ test('scan-secrets: a Cloudflare API token is found under either variable name, 
 test('scan-secrets: placeholders and names without a value are not findings', () => {
   for (const line of [
     'CF_API_TOKEN=REPLACE_WITH_READ_ONLY_TOKEN',
+    'CLOUDFLARE_API_TOKEN=REPLACE_WITH_CLOUDFLARE_API_TOKEN_FOR_DEPLOYS',
+    '"CF_API_TOKEN": "YOUR_CLOUDFLARE_API_TOKEN_WITH_READ_SCOPE"',
     'CLOUDFLARE_API_TOKEN=',
     'npx wrangler secret put CF_API_TOKEN',
     'Set a CLOUDFLARE_API_TOKEN in the environment.',
