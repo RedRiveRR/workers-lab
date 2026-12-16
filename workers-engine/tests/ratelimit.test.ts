@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error the root typecheck has no Node types; the test runner is Node
 import { DatabaseSync } from 'node:sqlite';
-import { rateLimit, sweep } from '../src/core/ratelimit';
+import { MAX_WINDOW_SEC, rateLimit, sweep } from '../src/core/ratelimit';
 
 /** The engine schema in a real SQLite database, behind the part of the D1 API the limiter uses. */
 function engineDb() {
@@ -55,7 +55,7 @@ test('ratelimit: the nightly sweep removes counters of every window length once 
 
   const { counters } = await at(T0 + 3 * 86_400, () => sweep(db));
   assert.equal(counters, 4);
-  assert.deepEqual(rows().map((r) => r.key), ['fresh:60']);
+  assert.deepEqual(rows().map((r) => r.key), ['fresh:60/60']);
 });
 
 test('ratelimit: rows written in the old window-index format are removed by the next sweep', async () => {
@@ -64,5 +64,27 @@ test('ratelimit: rows written in the old window-index format are removed by the 
   await db.prepare('INSERT INTO counters (key, win, hits) VALUES (?, ?, ?)').bind('legacy:60', Math.floor(T0 / 60), 3).run();
   await at(T0, () => rateLimit(db, 'current:60', 5, 60));
   await at(T0, () => sweep(db));
-  assert.deepEqual(rows().map((r) => r.key), ['current:60']);
+  assert.deepEqual(rows().map((r) => r.key), ['current:60/60']);
+});
+
+test('ratelimit: the sweep keeps a 1-day window that is still running', async () => {
+  const { db, rows } = engineDb();
+  await at(T0 + 3600, () => rateLimit(db, 'daily', 5, 86_400)); // window started at T0
+  await at(T0 + 86_399, () => sweep(db)); // the last second of that window
+  assert.deepEqual(rows().map((r) => r.key), ['daily/86400']);
+  assert.equal(await at(T0 + 86_399, () => rateLimit(db, 'daily', 2, 86_400)), true);
+  assert.equal(await at(T0 + 86_399, () => rateLimit(db, 'daily', 2, 86_400)), false, 'the count survived the sweep');
+});
+
+test('ratelimit: one key under two window lengths keeps two counters', async () => {
+  const { db } = engineDb();
+  const minute = () => rateLimit(db, 'k', 1, 60);
+  const hour = () => rateLimit(db, 'k', 1, 3600);
+  assert.deepEqual(await at(T0, async () => [await minute(), await hour()]), [true, true]);
+});
+
+test('ratelimit: a window longer than the sweep keeps counters is refused', async () => {
+  const { db } = engineDb();
+  await assert.rejects(rateLimit(db, 'k', 1, MAX_WINDOW_SEC + 1), /rate-limit window must be/);
+  await assert.rejects(rateLimit(db, 'k', 1, 0), /rate-limit window must be/);
 });

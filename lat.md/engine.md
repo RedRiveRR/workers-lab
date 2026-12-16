@@ -45,3 +45,8 @@ Core tables live in [[workers-engine/migrations/0001_engine.sql]] (`users`,
 `profiles`, `events`, `sessions`, `counters`, `locks`, `web_sessions`,
 `web_identities`, `link_codes`) and [[workers-engine/migrations/0002_seen_updates.sql]]
 (`seen_updates`). Modules add their own prefixed migrations starting from `0100_`.
+
+[[workers-engine/src/core/ratelimit.ts#rateLimit]] keeps one `counters` row per `<key>/<window length>` and
+window; `win` is the window's start in Unix seconds. Windows are at most one day (`MAX_WINDOW_SEC`), and the
+daily cleanup deletes counters whose window started more than 2 days ago. Rows from before this format hold a
+window index, a far smaller number, and are deleted by the first cleanup.
