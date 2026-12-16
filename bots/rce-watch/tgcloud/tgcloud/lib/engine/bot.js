@@ -2,8 +2,10 @@ import { api } from 'sdk';
 import { escapeHtml } from './format.js';
 import { inlineKeyboard } from './keyboard.js';
 import { forgetUserData, privacyText } from './privacy.js';
-import { rateLimit } from './ratelimit.js';
+import { hits, rateLimit } from './ratelimit.js';
 import { UserError } from './validate.js';
+
+const MESSAGE_LIMIT = 20; // per user per minute
 
 export function parseCommand(text) {
   const s = String(text ?? '').trim();
@@ -50,9 +52,11 @@ export function createBot({ title = 'bot', commands = {}, callbacks = {}, privac
     const topic = msg.is_topic_message ? { message_thread_id: msg.message_thread_id } : {};
     const reply = (text, extra) => send(chatId, text, { ...topic, ...extra });
 
-    if (!(await rateLimit(`msg:${msg.from.id}`))) {
-      // one warning per window, then silence: a reply per message would let a flood make the bot flood back
-      if (await rateLimit(`warned:${msg.from.id}`, 1)) await reply('Too many requests. Please wait a minute.');
+    const n = await hits(`msg:${msg.from.id}`);
+    if (n > MESSAGE_LIMIT) {
+      // the first message over the limit gets the warning, the rest of the window none: a reply per message
+      // would let a flood make the bot flood back. Tied to the same counter, so it resets with the window.
+      if (n === MESSAGE_LIMIT + 1) await reply('Too many requests. Please wait a minute.');
       return;
     }
     if (onMessage) await onMessage(msg);
