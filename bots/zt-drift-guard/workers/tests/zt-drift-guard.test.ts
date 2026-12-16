@@ -331,3 +331,11 @@ test('an existing alert takes the current severity (e.g. UNPARSABLE moved from l
   await runSnapshot(h.botCore as never, cfFetch(withAny));
   assert.deepEqual(h.rows("SELECT severity FROM zt_alerts WHERE code = 'UNPARSABLE'"), [{ severity: 'info' }]);
 });
+
+test('approval condition 1: /connect never accepts a token typed in chat', async () => {
+  const h = harness();
+  await h.say('/connect cfut_this-is-not-a-real-token-1234567890');
+  assert.match(h.last(), /delete your message/);
+  assert.equal(/cfut_/.test(h.last()), false, 'the typed value is not echoed');
+  assert.equal(h.rows('SELECT * FROM zt_snapshots').length, 0);
+});

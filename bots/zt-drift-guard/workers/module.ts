@@ -156,7 +156,9 @@ function notConnected(c: AppContext): string | null {
   return configured(env.CF_API_TOKEN, env.CF_ACCOUNT_ID);
 }
 
-async function connect(c: AppContext) {
+async function connect(c: AppContext, cmd: ParsedCommand) {
+  // a token is never accepted in chat: whatever follows /connect is ignored, never stored or logged
+  if (cmd.args.trim()) return c.reply(c.t('zt_no_token_in_chat'));
   const missing = notConnected(c);
   if (missing) return c.reply(c.t('zt_not_configured', { reason: escapeHtml(missing) }));
   const last = await latestSnapshot(c.env.DB);

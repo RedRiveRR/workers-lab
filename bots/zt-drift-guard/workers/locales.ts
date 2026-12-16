@@ -2,6 +2,7 @@ import type { Dictionary } from '@workers-lab/engine';
 
 /** One explanation per finding code: what it means, why it bites, what to do. */
 export const tr: Dictionary = {
+  zt_no_token_in_chat: "⚠️ Sohbete yazılan hiçbir şey kabul edilmez ve saklanmaz. Bu bir token ise mesajını hemen sil ve token'ı Cloudflare'de iptal edip yenisini oluştur. Token yalnızca <code>wrangler secret put CF_API_TOKEN</code> ile girilir.",
   zt_not_configured: '⛔ Bağlı değil: {reason}.\nToken sohbete asla yapıştırılmaz; <code>wrangler secret put CF_API_TOKEN</code> ile girilir (izin: Account → Zero Trust → Read).',
   zt_status: '<b>Zero Trust Drift Guard</b>\nHesap: <code>{account}</code>\nSon snapshot: {last}\nPosture skoru: <b>{score}</b>/100 · açık bulgu: {open}',
   zt_never: 'henüz yok (her 6 saatte bir alınır, /snapshot ile hemen)',
@@ -24,6 +25,7 @@ export const tr: Dictionary = {
 };
 
 export const en: Dictionary = {
+  zt_no_token_in_chat: '⚠️ Nothing typed in chat is accepted or stored. If that was a token, delete your message now and roll the token in Cloudflare. The token is set only with <code>wrangler secret put CF_API_TOKEN</code>.',
   zt_not_configured: '⛔ Not connected: {reason}.\nThe token is never pasted into chat; set it with <code>wrangler secret put CF_API_TOKEN</code> (permission: Account → Zero Trust → Read).',
   zt_status: '<b>Zero Trust Drift Guard</b>\nAccount: <code>{account}</code>\nLast snapshot: {last}\nPosture score: <b>{score}</b>/100 · open findings: {open}',
   zt_never: 'none yet (taken every 6 hours, /snapshot for now)',
