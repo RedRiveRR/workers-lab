@@ -50,7 +50,11 @@ export function createBot({ title = 'bot', commands = {}, callbacks = {}, privac
     const topic = msg.is_topic_message ? { message_thread_id: msg.message_thread_id } : {};
     const reply = (text, extra) => send(chatId, text, { ...topic, ...extra });
 
-    if (!(await rateLimit(`msg:${msg.from.id}`))) return reply('Too many requests. Please wait a minute.');
+    if (!(await rateLimit(`msg:${msg.from.id}`))) {
+      // one warning per window, then silence: a reply per message would let a flood make the bot flood back
+      if (await rateLimit(`warned:${msg.from.id}`, 1)) await reply('Too many requests. Please wait a minute.');
+      return;
+    }
     if (onMessage) await onMessage(msg);
 
     if (cmd.name === 'start' || cmd.name === 'help') return reply(help());

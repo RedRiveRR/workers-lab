@@ -80,3 +80,12 @@ test('bot: help, privacy, forget confirmation and UserError replies', async () =
   assert.deepEqual(forgotten, [42]);
   assert.equal(calls.at(-1)[0], 'answerCallbackQuery');
 });
+
+test('bot: a flood gets one warning per window, not one reply per message', async () => {
+  const bot = createBot({ commands: { ping: { description: 'Ping', run: ({ reply }) => reply('pong') } } });
+  for (let i = 0; i < 30; i++) await bot.message(msg('/ping'));
+  const out = sent();
+  assert.equal(out.filter((m) => m.text === 'pong').length, 20);
+  assert.equal(out.filter((m) => /Too many requests/.test(m.text)).length, 1);
+  assert.equal(out.length, 21);
+});
