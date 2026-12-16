@@ -2,10 +2,12 @@ import { nowUtc } from './time';
 
 /**
  * Fixed-window limiter in D1: one atomic upsert per hit. True when the caller is still under `limit`
- * in the current `windowSec` window.
+ * in the current `windowSec` window. `win` is the window's start in Unix seconds, so windows of every length
+ * share one unit and the nightly sweep can compare them with a time.
  */
 export async function rateLimit(db: D1Database, key: string, limit: number, windowSec: number): Promise<boolean> {
-  const win = Math.floor(nowUtc() / windowSec);
+  const now = nowUtc();
+  const win = now - (now % windowSec);
   const row = await db
     .prepare('INSERT INTO counters (key, win, hits) VALUES (?, ?, 1) ON CONFLICT (key, win) DO UPDATE SET hits = hits + 1 RETURNING hits')
     .bind(key, win)
@@ -31,7 +33,9 @@ export async function releaseLock(db: D1Database, key: string): Promise<void> {
 export async function sweep(db: D1Database): Promise<{ counters: number; locks: number; sessions: number }> {
   const now = nowUtc();
   const [c, l, s] = await db.batch([
-    db.prepare('DELETE FROM counters WHERE win < ?').bind(Math.floor(now / 86_400) - 2), // windows are never longer than a day
+    // windows are never longer than a day, so a window that started 2 days ago is over. Rows written before
+    // `win` held a start time hold a window index, a far smaller number, and go on the first run.
+    db.prepare('DELETE FROM counters WHERE win < ?').bind(now - 2 * 86_400),
     db.prepare('DELETE FROM locks WHERE until <= ?').bind(now),
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
   ]);
